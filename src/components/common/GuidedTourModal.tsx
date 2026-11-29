@@ -83,7 +83,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         description:
           'Create Vaishnava recipes with Base Yield in per person, piece, litre, or kg, bundle them into Meal Patterns, and auto-convert batch yields to exact per-person portions.',
         tips: [
-          'For litre, kg, or piece recipes, enter either People Fed OR Portion / Person—both auto-calculate live for accurate headcount scaling.',
+          'For litre, kg, or piece recipes, simply enter how many People Fed that batch serves and the per-person portion auto-calculates.',
           'Tag recipes as Normal, Ekadashi, or Fasting; custom ingredients automatically initialize in Stock.',
         ],
         icon: Layers,

@@ -29,7 +29,7 @@ A modern, easy-to-use **Kitchen Management & Prasadam Planning ERP** built for *
 ### 3. Recipes & Meal Patterns
 ![Recipes & Patterns](docs/screenshots/recipes-patterns.png)
 - **Create & Edit Recipes**: Add or update recipes with Occasion (`Normal`, `Ekadashi`, `Fasting`), Meal Slot, Dish Type, Brahmacari Ashram flag, and **Base Yield & Unit** (`per person`, `piece`, `litre`, `kg`).
-- **Dual Batch → Per-Person Yield Converter**: For `litre`, `kg`, or `piece` recipes, choose either **By People Fed** *(e.g. `5 litre` feeds `30` persons → auto-calculates `166.67 ml/person`)* OR **By Portion / Person** *(e.g. `150 ml/person` → auto-calculates `33.33` persons per batch)* so headcount scaling stays exact.
+- **Batch → Per-Person Yield Scaling**: For `litre`, `kg`, or `piece` recipes, simply enter **People Fed** by that batch *(e.g. `5 litre` feeds `30` persons → auto-calculates `166.67 ml/person`)* so headcount scaling stays exact.
 - **Works Without Pre-Existing Stock**: Add custom ingredients anytime—even at `0` stock—and missing items are automatically created in Inventory with `0` quantity so shopping lists stay accurate.
 - **Create & Edit Meal Patterns**: Group multiple recipes into reusable Meal Patterns (e.g., *Classic Raj Bhog Lunch*) for quick menu planning.
 
