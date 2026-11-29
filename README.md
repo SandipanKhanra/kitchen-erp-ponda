@@ -18,24 +18,26 @@ A modern, easy-to-use **Kitchen Management & Prasadam Planning ERP** built for *
 
 ### 2. 15-Day Menu Planner
 ![15-Day Menu Planner](docs/screenshots/menu-planner.png)
-- **2-Week Auto-Fill**: Pick a **Start Date** and the planner automatically calculates the 15-day span and fills in menus across Breakfast, Lunch, Dinner, and Brahmacari Ashram meals.
-- **Ekadashi Guard**: Automatically detects Ekadashi days from the Vaishnava Calendar and blocks non-Ekadashi grain/pulse dishes.
-- **Brahmacari Ashram Rotation**: One-click **Auto-Rotate Ashram** applies a 7-day weekly rotation for Ashram meals.
-- **Save & Maker-Checker Approval**: Edit freely in draft mode, then click **Update** to save to Firestore and record the change in the **Audit History**. Admins can approve menus created by devotees or other admins.
+- **Advance Multi-Cycle Scheduling**: Create and manage up to **6 non-overlapping 15-day plans (3 months ahead)** with a visual horizon timeline bar, cycle copy (`Copy From...`), and real-time date conflict checks.
+- **Stock-First, Non-Repeating Auto-Fill**: Pick a **Start Date** (or **Auto-Fill 2 Weeks**) and the planner maximizes consumption of existing inventory—especially **Use First / Surplus** Grocery items—via Day 1 → Day 15 virtual stock simulation while strictly preventing same-day, consecutive-day, cooldown, and previous-cycle Day 15 → Day 1 rollover repeats.
+- **Smart Add Dish Ranking**: Live badges show `% In Stock`, `Uses Use-First` / surplus ingredients, and `Fresh` / cooldown variety status when adding or swapping dishes manually.
+- **Ekadashi Guard & Ashram Rotation**: Automatically detects Ekadashi/fasting dates from the Vaishnava Calendar and provides one-click **Auto-Rotate Ashram** 7-day weekly rotation.
+- **Save & Maker-Checker Approval**: Edit freely in draft mode, then click **Update** to save to Firestore and record the change in **Audit History**. Admins can approve menus created by devotees or other admins (finalized approved plans automatically clear planning repetition warnings).
 
 ---
 
 ### 3. Recipes & Meal Patterns
 ![Recipes & Patterns](docs/screenshots/recipes-patterns.png)
-- **Create & Edit Recipes**: Add or update recipes with Occasion (`Normal`, `Ekadashi`, `Fasting`), Meal Slot, Dish Type, and **Base Yield & Unit** (`per person`, `piece`, `litre`, `kg`).
-- **Works Without Pre-Existing Stock**: You can add any ingredient—even if your center has zero stock yet. Custom ingredients are automatically added to Stock with `0` quantity so your shopping list stays accurate.
+- **Create & Edit Recipes**: Add or update recipes with Occasion (`Normal`, `Ekadashi`, `Fasting`), Meal Slot, Dish Type, Brahmacari Ashram flag, and **Base Yield & Unit** (`per person`, `piece`, `litre`, `kg`).
+- **Dual Batch → Per-Person Yield Converter**: For `litre`, `kg`, or `piece` recipes, choose either **By People Fed** *(e.g. `5 litre` feeds `30` persons → auto-calculates `166.67 ml/person`)* OR **By Portion / Person** *(e.g. `150 ml/person` → auto-calculates `33.33` persons per batch)* so headcount scaling stays exact.
+- **Works Without Pre-Existing Stock**: Add custom ingredients anytime—even at `0` stock—and missing items are automatically created in Inventory with `0` quantity so shopping lists stay accurate.
 - **Create & Edit Meal Patterns**: Group multiple recipes into reusable Meal Patterns (e.g., *Classic Raj Bhog Lunch*) for quick menu planning.
 
 ---
 
 ### 4. Day-Wise Demand & Shopping List
 ![Day-Wise & Shopping List](docs/screenshots/shopping-list.png)
-- **Daily Usage & Costs**: See exact ingredient quantities and ₹ costs day-by-day across all 15 days.
+- **Daily Usage & Costs**: Calculates exact scaled ingredient quantities (including batch-to-person conversions) and ₹ costs day-by-day across all meals, with one-click daily store stock deduction/revert.
 - **Consolidated Shopping List**: Automatically totals 15-day ingredient demand, **subtracts your current stock**, and shows only the net quantities you need to buy.
 - **One-Click CSV Export**: Download a clean Purchase Order spreadsheet for storekeepers.
 
@@ -44,6 +46,7 @@ A modern, easy-to-use **Kitchen Management & Prasadam Planning ERP** built for *
 ### 5. Stock & Weighted Average Price Adjuster
 ![Stock Management](docs/screenshots/stock.png)
 - **KPI Summary Strip**: At-a-glance cards for **Total Inventory Value (₹)**, **Low / Out-of-Stock Items** (click to filter), and **Missing Unit Price (₹0)** (click to filter).
+- **Use First Priority Flag**: Mark existing/surplus grocery or leftover items as **Use First** (`Use First (N)` quick filter) so auto-fill and dish suggestions prioritize consuming them before buying fresh stock.
 - **Quick Row Actions**:
   - **Adjust**: Inline-edit stock counts or unit prices right on the row/card.
   - **Purchase**: Pre-selects the item and previews the **Purchase Total**, **New Stock Balance**, and **New Moving Weighted Average Price** live before saving.
@@ -62,19 +65,20 @@ A modern, easy-to-use **Kitchen Management & Prasadam Planning ERP** built for *
 ---
 
 ### 7. Center Admin Dashboard (Analytics & Devotees) *(Admin Role)*
-- **Monthly & Previous-Days Cost Analytics**: Filter by **Month**, **Yesterday**, **Last 7 Days**, **Last 15 Days**, or **Pick Date** to inspect Menu Cost, Stock Purchase Spend, Avg Daily Cost, Cost/Plate, and Inventory Value by Category—with CSV export.
+- **Monthly & Previous-Days Cost Analytics**: Filter by **Month**, **Yesterday**, **Last 7 Days**, **Last 15 Days**, or **Pick Date** with modern **Daily Cost Trend** & **Inventory Category** charts (spotlight hover + CSV export) and per-cycle cost cards.
 - **Devotee Management**: Promote devotees to Center Admin or demote them, and raise requests for new centers.
 
 ---
 
 ### 8. Super Admin Console (SAdmin HQ) *(Super Admin Role)*
-- **Center-Wise Report**: Compare 15-day menu costs, net procurement, stock asset value, workforce, and color-coded **Plan Status** (`approved`, `pending approval`, `rejected`, `draft`) across every ISKCON center—with stacked mobile cards and CSV export.
-- **Governance**: Approve/reject new center requests, activate/pause centers, and switch between centers from the top bar.
+- **Center-Wise Report**: Compare 15-day menu costs vs stock asset valuations, net procurement, workforce, and **Plan Status** across every ISKCON center—with stacked mobile cards and CSV export.
+- **Governance**: Approve/reject pending center creation requests, activate/pause centers, and switch between centers from the top bar.
 
 ---
 
-### 9. First-Time Guided Tour & PWA Install
+### 9. First-Time Guided Tour, Modern UI & PWA Install
 - **Interactive Guided Tour**: Automatically launches on a new user's first login and walks through every tab. Replay anytime via the **`?`** button in the header.
+- **Modern Design & Mobile UX**: Google-inspired typography (`Inter`, `DM Sans`, `Roboto Mono`), distraction-free section headers, compact mobile footer, floating **Scroll-to-Top** button, and auto-collapsible focus cards on mobile.
 - **Installable App (PWA)**: Install directly from Chrome (Android/Desktop) or Safari (iOS → *Add to Home Screen*) for a full-screen app experience.
 - **Day / Night Theme & Accessibility**: Instant light/dark mode toggle, and all modals close cleanly with **Escape** or **clicking outside**.
 
