@@ -197,9 +197,6 @@ export const DaywiseAndShoppingView: React.FC = () => {
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
             Day-Wise Demand & Consolidated Shopping Requisition
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Calculates exact ingredient usage and costs across Breakfast, Lunch, and Dinner with per-recipe and item-level cost breakdowns, and generates clean purchase procurement sheets.
-          </p>
         </div>
 
         <div className="toolbar-btn-row">

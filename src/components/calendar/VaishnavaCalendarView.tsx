@@ -134,7 +134,6 @@ export const VaishnavaCalendarView: React.FC = () => {
                 {centerLocation.longitude.toFixed(2)}°E &bull; {centerLocation.timezone})
               </span>
             </span>
-            <span>&bull; GCAL Vaishnava dates &amp; Parana break-fast windows</span>
           </div>
         </div>
 

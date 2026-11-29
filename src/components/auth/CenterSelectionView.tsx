@@ -96,9 +96,6 @@ export const CenterSelectionView: React.FC = () => {
           <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white mt-1">
             Choose Your Kitchen Center
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Select the ISKCON center you serve in to personalize your stock, recipes, and 15-day menu planner.
-          </p>
         </div>
 
         <form onSubmit={handleConfirm} className="space-y-4">

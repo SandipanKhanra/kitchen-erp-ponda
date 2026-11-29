@@ -299,9 +299,6 @@ export const RecipeAndPatternManagement: React.FC = () => {
           <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
             Recipes & Menu Patterns
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Build Vaishnava recipes with strict occasion tagging (Normal, Ekadashi, Fasting) and create customizable meal patterns.
-          </p>
         </div>
 
         <div className="toolbar-btn-row">
