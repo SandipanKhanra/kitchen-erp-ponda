@@ -19,6 +19,11 @@ export function validateMenuRepetition(
   previousCyclePlan?: FifteenDayMenuPlan,
   ashramRecipeIds?: Set<string>
 ): { isValid: boolean; violations: RepetitionViolation[] } {
+  // Approved menus are finalized and must not continue to show planning warnings.
+  if (currentPlan.status === 'approved') {
+    return { isValid: true, violations: [] };
+  }
+
   const violations: RepetitionViolation[] = [];
   const cycleRecipeCounts: Record<string, number[]> = {}; // recipeId -> array of dayNumbers
   const ashramRecipeDays: Record<string, number[]> = {}; // recipeId -> array of dayNumbers in ashram
