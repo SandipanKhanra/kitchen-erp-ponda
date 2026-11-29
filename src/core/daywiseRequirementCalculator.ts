@@ -2,6 +2,7 @@ import { FifteenDayMenuPlan } from '../types/menu';
 import { Recipe } from '../types/recipe';
 import { IngredientStockItem } from '../types/stock';
 import { convertToBaseUnit, roundKitchenQuantity } from './unitConverter';
+import { getRecipeScaleMultiplier } from './patternScaler';
 import {
   DayRequirement,
   DayWiseRequirementItem,
@@ -61,7 +62,8 @@ export function calculateDayWiseAndShoppingRequirements(
         const recipe = recipeMap.get(rId);
         if (!recipe || recipe.baseYield <= 0) return;
 
-        const scaleMultiplier = headcount / recipe.baseYield;
+        const scaleMultiplier = getRecipeScaleMultiplier(recipe, headcount);
+        if (scaleMultiplier <= 0) return;
         let recipeTotalCost = 0;
         const recipeItems: RecipeIngredientCostItem[] = [];
 

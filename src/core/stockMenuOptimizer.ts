@@ -2,6 +2,7 @@ import { FifteenDayMenuPlan, MealSlotKey } from '../types/menu';
 import { Recipe } from '../types/recipe';
 import { IngredientStockItem } from '../types/stock';
 import { convertToBaseUnit, roundKitchenQuantity } from './unitConverter';
+import { getEffectiveServingsPerYield, getRecipeScaleMultiplier } from './patternScaler';
 
 export interface RecipeStockScore {
   recipeId: string;
@@ -51,8 +52,10 @@ export function computeScaledRecipeDemand(
     return demand;
   }
 
-  const effectiveHeadcount = headcount > 0 ? headcount : recipe.baseYield;
-  const scaleMultiplier = effectiveHeadcount / recipe.baseYield;
+  const fallbackPortions = getEffectiveServingsPerYield(recipe) || recipe.baseYield;
+  const effectiveHeadcount = headcount > 0 ? headcount : fallbackPortions;
+  const scaleMultiplier = getRecipeScaleMultiplier(recipe, effectiveHeadcount);
+  if (scaleMultiplier <= 0) return demand;
 
   for (const item of recipe.ingredients) {
     const stockItem = stockMap.get(item.ingredientId);

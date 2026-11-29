@@ -3,11 +3,17 @@ import { useAuth } from '../../context/AuthContext';
 import { useKitchen } from '../../context/KitchenContext';
 import { useToast } from '../../context/ToastContext';
 import { Plus, Trash2, Layers, Utensils, Sparkles, Check, Edit3, Search, History, Building2, ChevronDown } from 'lucide-react';
-import { Recipe, MenuPattern, Occasion, MealType, RecipeType, MeasurableIndex } from '../../types/recipe';
+import { Recipe, MenuPattern, Occasion, MealType, RecipeType, MeasurableIndex, YieldConversionMode } from '../../types/recipe';
 import { MEAL_TYPES } from '../../config/constants';
 import { Pagination } from '../common/Pagination';
 import { sanitizeNumericChange } from '../../utils/numberInput';
 import { useModalClose } from '../../hooks/useModalClose';
+import {
+  computePersonsFromPortion,
+  computePortionFromPersons,
+  getDefaultPortionUnit,
+  getEffectiveServingsPerYield,
+} from '../../core/patternScaler';
 
 export const RecipeAndPatternManagement: React.FC = () => {
   const { currentCenter, isAdmin, isSAdmin } = useAuth();
@@ -33,6 +39,10 @@ export const RecipeAndPatternManagement: React.FC = () => {
   const [isAshramSpecific, setIsAshramSpecific] = useState<boolean>(false);
   const [measurableIndex, setMeasurableIndex] = useState<MeasurableIndex>('per person');
   const [baseYield, setBaseYield] = useState<number>(10);
+  const [conversionMode, setConversionMode] = useState<YieldConversionMode>('persons_fed');
+  const [personsPerYield, setPersonsPerYield] = useState<number>(0);
+  const [servingSizePerPerson, setServingSizePerPerson] = useState<number>(0);
+  const [servingSizeUnit, setServingSizeUnit] = useState<string>('ml');
   const [prepTime, setPrepTime] = useState<number>(15);
   const [cookTime, setCookTime] = useState<number>(30);
   const [description, setDescription] = useState('');
@@ -57,6 +67,10 @@ export const RecipeAndPatternManagement: React.FC = () => {
     setIsAshramSpecific(false);
     setMeasurableIndex('per person');
     setBaseYield(10);
+    setConversionMode('persons_fed');
+    setPersonsPerYield(0);
+    setServingSizePerPerson(0);
+    setServingSizeUnit('ml');
     setPrepTime(15);
     setCookTime(30);
     setDescription('');
@@ -73,6 +87,28 @@ export const RecipeAndPatternManagement: React.FC = () => {
     setIsAshramSpecific(Boolean(rec.isAshramSpecific || rec.type === 'Ashram'));
     setMeasurableIndex(rec.measurableIndex);
     setBaseYield(rec.baseYield);
+    const defaultPortionUnit = rec.servingSizeUnit || getDefaultPortionUnit(rec.measurableIndex) || 'ml';
+    setConversionMode(rec.conversionMode || (rec.servingSizePerPerson && !rec.personsPerYield ? 'serving_size' : 'persons_fed'));
+    setServingSizeUnit(defaultPortionUnit);
+    if (rec.measurableIndex !== 'per person') {
+      const resolvedPersons =
+        rec.personsPerYield && rec.personsPerYield > 0
+          ? rec.personsPerYield
+          : rec.servingSizePerPerson && rec.servingSizePerPerson > 0
+          ? computePersonsFromPortion(rec.baseYield, rec.measurableIndex, rec.servingSizePerPerson, defaultPortionUnit)
+          : 0;
+      const resolvedPortion =
+        rec.servingSizePerPerson && rec.servingSizePerPerson > 0
+          ? rec.servingSizePerPerson
+          : resolvedPersons > 0
+          ? computePortionFromPersons(rec.baseYield, rec.measurableIndex, resolvedPersons, defaultPortionUnit)
+          : 0;
+      setPersonsPerYield(resolvedPersons);
+      setServingSizePerPerson(resolvedPortion);
+    } else {
+      setPersonsPerYield(0);
+      setServingSizePerPerson(0);
+    }
     setPrepTime(rec.prepTimeMinutes || 15);
     setCookTime(rec.cookTimeMinutes || 30);
     setDescription(rec.description || '');
@@ -137,6 +173,17 @@ export const RecipeAndPatternManagement: React.FC = () => {
       showToast('Please enter a valid Base Yield greater than 0.', 'warning');
       return;
     }
+    if (measurableIndex !== 'per person') {
+      const hasPersons = personsPerYield > 0;
+      const hasPortion = servingSizePerPerson > 0;
+      if (!hasPersons && !hasPortion) {
+        showToast(
+          `For "${measurableIndex}" recipes, enter either how many persons this yield feeds OR the quantity per person.`,
+          'warning'
+        );
+        return;
+      }
+    }
     if (ingredientsList.length === 0) {
       showToast('Please click "+ Add Item" to add at least one ingredient.', 'warning');
       return;
@@ -197,6 +244,24 @@ export const RecipeAndPatternManagement: React.FC = () => {
         ? recipes.find((r) => r.id === editingRecipeId)
         : undefined;
 
+      const resolvedPersonsPerYield =
+        measurableIndex !== 'per person'
+          ? conversionMode === 'serving_size' && servingSizePerPerson > 0
+            ? computePersonsFromPortion(baseYield, measurableIndex, servingSizePerPerson, servingSizeUnit)
+            : personsPerYield > 0
+            ? personsPerYield
+            : computePersonsFromPortion(baseYield, measurableIndex, servingSizePerPerson, servingSizeUnit)
+          : 0;
+
+      const resolvedServingPerPerson =
+        measurableIndex !== 'per person'
+          ? conversionMode === 'persons_fed' && personsPerYield > 0
+            ? computePortionFromPersons(baseYield, measurableIndex, personsPerYield, servingSizeUnit)
+            : servingSizePerPerson > 0
+            ? servingSizePerPerson
+            : computePortionFromPersons(baseYield, measurableIndex, personsPerYield, servingSizeUnit)
+          : 0;
+
       const newRec: Recipe = {
         id: editingRecipeId || `rec_${Date.now()}`,
         centerId: currentCenter.id,
@@ -206,6 +271,14 @@ export const RecipeAndPatternManagement: React.FC = () => {
         type: recipeType,
         measurableIndex,
         baseYield,
+        ...(measurableIndex !== 'per person'
+          ? {
+              personsPerYield: resolvedPersonsPerYield,
+              servingSizePerPerson: resolvedServingPerPerson,
+              servingSizeUnit,
+              conversionMode,
+            }
+          : {}),
         prepTimeMinutes: prepTime,
         cookTimeMinutes: cookTime,
         description,
@@ -435,6 +508,15 @@ export const RecipeAndPatternManagement: React.FC = () => {
                     <div className="flex justify-between items-center text-slate-500">
                       <span>
                         Base Yield: <strong className="text-slate-700 dark:text-slate-300">{rec.baseYield} {rec.measurableIndex}</strong>
+                        {rec.measurableIndex !== 'per person' && (rec.personsPerYield || rec.servingSizePerPerson) && (
+                          <span className="ml-1.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            (Feeds {Math.round(getEffectiveServingsPerYield(rec) * 10) / 10}
+                            {rec.servingSizePerPerson
+                              ? ` • ${rec.servingSizePerPerson} ${rec.servingSizeUnit || rec.measurableIndex}/person`
+                              : ''}
+                            )
+                          </span>
+                        )}
                       </span>
                       <span>{rec.ingredients.length} Ingredients</span>
                     </div>
@@ -600,13 +682,13 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Occasion</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block">Occasion</label>
                   <select
                     value={occasion}
                     onChange={(e) => setOccasion(e.target.value as Occasion)}
-                    className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                    className="w-full h-9 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
                   >
                     <option value="Normal">Normal</option>
                     <option value="Ekadashi">Ekadashi</option>
@@ -615,11 +697,11 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Meal Type</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block">Meal Type</label>
                   <select
                     value={mealType}
                     onChange={(e) => setMealType(e.target.value as MealType)}
-                    className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                    className="w-full h-9 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
                   >
                     <option value="Breakfast">Breakfast</option>
                     <option value="Lunch">Lunch</option>
@@ -630,7 +712,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Dish Type</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block">Dish Type</label>
                   <select
                     value={recipeType}
                     onChange={(e) => {
@@ -638,7 +720,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                       setRecipeType(val);
                       if (val === 'Ashram') setIsAshramSpecific(true);
                     }}
-                    className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                    className="w-full h-9 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
                   >
                     <option value="Ashram">🕉️ Ashram Special</option>
                     <option value="Rice">Rice</option>
@@ -652,42 +734,220 @@ export const RecipeAndPatternManagement: React.FC = () => {
                     <option value="Other">Other</option>
                   </select>
                 </div>
+              </div>
 
-                <div className="col-span-2">
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Base Yield &amp; Unit</label>
-                  <div className="flex items-center gap-2 mt-1">
-                    <input
-                      type="number"
-                      min="0.1"
-                      step={measurableIndex === 'piece' || measurableIndex === 'per person' ? '1' : 'any'}
-                      value={baseYield === 0 ? '' : baseYield}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => {
-                        const allowDecimal = measurableIndex === 'kg' || measurableIndex === 'litre';
-                        const { numValue } = sanitizeNumericChange(e, allowDecimal);
-                        setBaseYield(allowDecimal ? numValue : Math.round(numValue));
-                      }}
-                      placeholder="10"
-                      className="flex-1 min-w-0 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-semibold"
-                    />
-                    <select
-                      value={measurableIndex}
-                      onChange={(e) => {
-                        const nextUnit = e.target.value as MeasurableIndex;
-                        setMeasurableIndex(nextUnit);
-                        if ((nextUnit === 'piece' || nextUnit === 'per person') && baseYield) {
-                          setBaseYield(Math.max(1, Math.round(baseYield)));
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block">Base Yield &amp; Unit</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-1">
+                  <input
+                    type="number"
+                    min="0.1"
+                    step={measurableIndex === 'piece' || measurableIndex === 'per person' ? '1' : 'any'}
+                    value={baseYield === 0 ? '' : baseYield}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => {
+                      const allowDecimal = measurableIndex === 'kg' || measurableIndex === 'litre';
+                      const { numValue } = sanitizeNumericChange(e, allowDecimal);
+                      const nextYield = allowDecimal ? numValue : Math.round(numValue);
+                      setBaseYield(nextYield);
+                      if (measurableIndex !== 'per person') {
+                        if (conversionMode === 'persons_fed' && personsPerYield > 0) {
+                          setServingSizePerPerson(
+                            computePortionFromPersons(nextYield, measurableIndex, personsPerYield, servingSizeUnit)
+                          );
+                        } else if (conversionMode === 'serving_size' && servingSizePerPerson > 0) {
+                          setPersonsPerYield(
+                            computePersonsFromPortion(nextYield, measurableIndex, servingSizePerPerson, servingSizeUnit)
+                          );
                         }
-                      }}
-                      className="w-36 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-semibold"
-                    >
-                      <option value="per person">per person</option>
-                      <option value="piece">piece</option>
-                      <option value="litre">litre</option>
-                      <option value="kg">kg</option>
-                    </select>
-                  </div>
+                      }
+                    }}
+                    placeholder="10"
+                    className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-semibold"
+                  />
+                  <select
+                    value={measurableIndex}
+                    onChange={(e) => {
+                      const nextUnit = e.target.value as MeasurableIndex;
+                      setMeasurableIndex(nextUnit);
+                      const adjustedYield =
+                        (nextUnit === 'piece' || nextUnit === 'per person') && baseYield
+                          ? Math.max(1, Math.round(baseYield))
+                          : baseYield;
+                      if (adjustedYield !== baseYield) {
+                        setBaseYield(adjustedYield);
+                      }
+                      if (nextUnit !== 'per person') {
+                        const defaultSub = getDefaultPortionUnit(nextUnit) || nextUnit;
+                        setServingSizeUnit(defaultSub);
+                        if (conversionMode === 'persons_fed' && personsPerYield > 0) {
+                          setServingSizePerPerson(
+                            computePortionFromPersons(adjustedYield, nextUnit, personsPerYield, defaultSub)
+                          );
+                        } else if (conversionMode === 'serving_size' && servingSizePerPerson > 0) {
+                          setPersonsPerYield(
+                            computePersonsFromPortion(adjustedYield, nextUnit, servingSizePerPerson, defaultSub)
+                          );
+                        }
+                      }
+                    }}
+                    className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-semibold"
+                  >
+                    <option value="per person">per person</option>
+                    <option value="piece">piece</option>
+                    <option value="litre">litre</option>
+                    <option value="kg">kg</option>
+                  </select>
                 </div>
+
+                {/* Full-width Uniform Batch-to-Person Auto Calculator */}
+                {measurableIndex !== 'per person' && (
+                  <div className="mt-3 p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/80 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-700/60">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
+                          Batch Scaling
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                          {baseYield || 0} {measurableIndex} → Headcount
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 p-0.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-[11px] font-bold w-full sm:w-auto">
+                        <button
+                          type="button"
+                          onClick={() => setConversionMode('persons_fed')}
+                          className={`px-3 py-1 rounded-lg transition text-center whitespace-nowrap ${
+                            conversionMode === 'persons_fed'
+                              ? 'bg-white dark:bg-slate-700 text-orange-600 dark:text-orange-400 shadow-sm'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          By People Fed
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConversionMode('serving_size')}
+                          className={`px-3 py-1 rounded-lg transition text-center whitespace-nowrap ${
+                            conversionMode === 'serving_size'
+                              ? 'bg-white dark:bg-slate-700 text-orange-600 dark:text-orange-400 shadow-sm'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          By Portion / Person
+                        </button>
+                      </div>
+                    </div>
+
+                    {conversionMode === 'persons_fed' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
+                            People Fed ({baseYield || 0} {measurableIndex})
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="any"
+                            value={personsPerYield === 0 ? '' : personsPerYield}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => {
+                              const { numValue } = sanitizeNumericChange(e, true);
+                              setPersonsPerYield(numValue);
+                              setServingSizePerPerson(
+                                computePortionFromPersons(baseYield, measurableIndex, numValue, servingSizeUnit)
+                              );
+                            }}
+                            placeholder="e.g. 30"
+                            className="w-full h-9 mt-1 px-3 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white font-bold text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
+                            Auto-Calculated Portion
+                          </label>
+                          <div className="w-full h-9 mt-1 px-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 flex items-center justify-between text-xs font-extrabold text-emerald-800 dark:text-emerald-200">
+                            <span>
+                              {personsPerYield > 0 && baseYield > 0
+                                ? `${computePortionFromPersons(baseYield, measurableIndex, personsPerYield, servingSizeUnit)} ${servingSizeUnit}`
+                                : '—'}
+                            </span>
+                            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              per person
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
+                            Portion per Person
+                          </label>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <input
+                              type="number"
+                              min="0.1"
+                              step="any"
+                              value={servingSizePerPerson === 0 ? '' : servingSizePerPerson}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => {
+                                const { numValue } = sanitizeNumericChange(e, true);
+                                setServingSizePerPerson(numValue);
+                                setPersonsPerYield(
+                                  computePersonsFromPortion(baseYield, measurableIndex, numValue, servingSizeUnit)
+                                );
+                              }}
+                              placeholder={measurableIndex === 'litre' ? 'e.g. 150' : measurableIndex === 'kg' ? 'e.g. 200' : 'e.g. 2'}
+                              className="flex-1 min-w-0 h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white font-bold text-xs"
+                            />
+                            <select
+                              value={servingSizeUnit}
+                              onChange={(e) => {
+                                const nextSub = e.target.value;
+                                setServingSizeUnit(nextSub);
+                                if (servingSizePerPerson > 0) {
+                                  setPersonsPerYield(
+                                    computePersonsFromPortion(baseYield, measurableIndex, servingSizePerPerson, nextSub)
+                                  );
+                                }
+                              }}
+                              className="w-20 h-9 px-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white font-bold text-xs"
+                            >
+                              {measurableIndex === 'litre' && (
+                                <>
+                                  <option value="ml">ml</option>
+                                  <option value="litre">litre</option>
+                                </>
+                              )}
+                              {measurableIndex === 'kg' && (
+                                <>
+                                  <option value="g">g</option>
+                                  <option value="kg">kg</option>
+                                </>
+                              )}
+                              {measurableIndex === 'piece' && <option value="piece">piece</option>}
+                            </select>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
+                            Auto-Calculated People Fed
+                          </label>
+                          <div className="w-full h-9 mt-1 px-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 flex items-center justify-between text-xs font-extrabold text-emerald-800 dark:text-emerald-200">
+                            <span>
+                              {servingSizePerPerson > 0 && baseYield > 0
+                                ? `${computePersonsFromPortion(baseYield, measurableIndex, servingSizePerPerson, servingSizeUnit)} persons`
+                                : '—'}
+                            </span>
+                            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              per batch
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Dedicated Ashram Recipe Toggle */}

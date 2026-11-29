@@ -2,6 +2,7 @@ export type Occasion = 'Normal' | 'Ekadashi' | 'Fasting';
 export type MealType = 'Breakfast' | 'Lunch' | 'Dinner' | 'High Tea / Snacks' | 'Special Feast' | 'Ashram Breakfast' | 'Ashram Lunch';
 export type RecipeType = 'Beverage' | 'Snack' | 'Sweet' | 'Curry' | 'Rice' | 'Bread' | 'Salad' | 'Dal' | 'Ashram' | 'Other';
 export type MeasurableIndex = 'per person' | 'kg' | 'litre' | 'piece';
+export type YieldConversionMode = 'persons_fed' | 'serving_size';
 
 export interface RecipeIngredientItem {
   ingredientId: string;
@@ -18,7 +19,11 @@ export interface Recipe {
   mealType: MealType;         // Breakfast, Lunch, Dinner, Ashram Breakfast, Ashram Lunch
   type: RecipeType;           // Beverage, Snack, Sweet, Ashram, etc.
   measurableIndex: MeasurableIndex; // per person, kg, litre
-  baseYield: number;          // Default portions (e.g. 10 persons, 5 kg)
+  baseYield: number;          // Default portions (e.g. 10 persons, 5 kg, 5 litre)
+  personsPerYield?: number;   // Number of persons fed by 1 baseYield batch (when measurableIndex !== 'per person')
+  servingSizePerPerson?: number; // Portion per person (e.g. 150 ml, 200 g, 2 piece)
+  servingSizeUnit?: string;   // Unit for servingSizePerPerson ('ml', 'litre', 'g', 'kg', 'piece')
+  conversionMode?: YieldConversionMode; // Active conversion input mode for batch recipes
   prepTimeMinutes: number;
   cookTimeMinutes: number;
   description?: string;

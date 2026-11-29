@@ -1,6 +1,7 @@
 import { Ingredient } from '../types/ingredient';
 import { Recipe, CalculatedRecipeCost } from '../types/recipe';
 import { convertToBaseUnit } from './unitConverter';
+import { getEffectiveServingsPerYield } from './patternScaler';
 
 /**
  * Calculates single recipe cost based on live ingredient rates and base yield.
@@ -43,7 +44,8 @@ export function calculateRecipeCost(
   });
 
   const baseYield = recipe.baseYield > 0 ? recipe.baseYield : 1;
-  const costPerPortion = Math.round((totalCost / baseYield) * 100) / 100;
+  const effectivePortions = getEffectiveServingsPerYield(recipe) || baseYield;
+  const costPerPortion = Math.round((totalCost / effectivePortions) * 100) / 100;
 
   return {
     recipeId: recipe.id,
