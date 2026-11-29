@@ -65,12 +65,12 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
       {
         id: 'menu_planner',
         badge: 'Step 1 • Planning',
-        title: '15-Day Menu Planner (Up to 6 Advance Cycles)',
+        title: '15-Day Menu Planner (Stock-First & Variety)',
         description:
-          'Create and manage up to 6 non-overlapping 15-day plans (3 months in advance), with automatic Vaishnava Ekadashi fasting rules and Brahmacari Ashram rotation.',
+          'Plan up to 6 non-overlapping 15-day cycles (3 months ahead). Auto-Fill prioritizes existing & Use-First grocery stock while preventing dish repeats, Ekadashi violations, and previous-cycle Day 15 rollovers.',
         tips: [
-          'Use "+ Plan New Cycle" to schedule upcoming periods with real-time overlap detection.',
-          'Click "Update" when ready to save changes, notify admins, and record them in the Audit Trail.',
+          'In "Add Dish", recipes are ranked live by In-Stock % and Freshness so you consume existing pantry stock first.',
+          'Use "+ Plan New Cycle" for advance dates, and click "Update" to save and notify admins (approved plans clear draft warnings).',
         ],
         icon: Flame,
         accentClass: 'from-orange-500 to-rose-500',
@@ -81,10 +81,10 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         badge: 'Step 2 • Recipes',
         title: 'Recipes & Meal Patterns',
         description:
-          'Create and edit Vaishnava recipes with Base Yield in per person, piece, litre, or kg—even before stock is added—and bundle dishes into reusable Meal Patterns.',
+          'Create Vaishnava recipes with Base Yield in per person, piece, litre, or kg, bundle them into Meal Patterns, and auto-convert batch yields to exact per-person portions.',
         tips: [
-          'Tag recipes as Normal, Ekadashi, or Fasting for automatic calendar compliance.',
-          'Custom ingredients automatically create 0-stock items so shopping lists stay accurate.',
+          'For litre, kg, or piece recipes, enter either People Fed OR Portion / Person—both auto-calculate live for accurate headcount scaling.',
+          'Tag recipes as Normal, Ekadashi, or Fasting; custom ingredients automatically initialize in Stock.',
         ],
         icon: Layers,
         accentClass: 'from-amber-500 to-orange-500',
@@ -109,10 +109,10 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         badge: 'Step 4 • Inventory',
         title: 'Stock & Price Adjuster',
         description:
-          'Monitor inventory value, spot Low / Out-of-Stock items, inline-adjust physical counts, and record new purchases with automatic Moving Weighted Average pricing.',
+          'Monitor inventory value, flag surplus or existing grocery items as "Use First", adjust counts inline, and record purchases with live Moving Weighted Average pricing.',
         tips: [
-          'Click "Purchase" on any item row to pre-fill and preview the new average price live.',
-          'Click the Low Stock or Missing Price KPI cards at the top to filter immediately.',
+          'Click "Use First" on any grocery item row to prioritize consuming it first in 15-day menu suggestions.',
+          'Click "Purchase" to preview weighted average prices, or use the Low Stock / Missing Price KPI filters.',
         ],
         icon: Package,
         accentClass: 'from-teal-500 to-cyan-500',
@@ -153,7 +153,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         badge: 'Super Admin HQ',
         title: 'Center-Wise Analytics & Governance',
         description:
-          'Compare 15-day menu costs and stock valuations across all ISKCON centers, approve new center requests, and manage cross-center Admins.',
+          'Compare 15-day menu costs and stock valuations across all ISKCON centers, approve pending center requests, and switch centers anytime.',
         tips: [
           'Use the Center switcher in the top bar to inspect any center directly.',
         ],
