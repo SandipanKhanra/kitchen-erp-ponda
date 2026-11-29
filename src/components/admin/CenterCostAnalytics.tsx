@@ -16,6 +16,13 @@ import {
   ChevronDown,
 } from 'lucide-react';
 
+const CATEGORY_BAR_STYLES: Record<string, string> = {
+  Grocery: 'bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-300 shadow-[0_0_12px_rgba(251,146,60,0.8)]',
+  Vegetables: 'bg-gradient-to-r from-emerald-500 via-green-400 to-lime-300 shadow-[0_0_12px_rgba(52,211,153,0.8)]',
+  Fruits: 'bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-400 shadow-[0_0_12px_rgba(244,63,94,0.8)]',
+  Dairy: 'bg-gradient-to-r from-cyan-500 via-sky-400 to-teal-300 shadow-[0_0_12px_rgba(34,211,238,0.8)]',
+};
+
 type DayRangeMode = 'month' | 'yesterday' | 'last7' | 'last15' | 'custom_date';
 
 interface DailyCostRow {
@@ -492,7 +499,7 @@ export const CenterCostAnalytics: React.FC = () => {
               No cost records found for this date/month selection.
             </div>
           ) : (
-            <div className="flex items-end gap-2 h-48 pt-4 overflow-x-auto pb-2">
+            <div className="flex items-end gap-2.5 h-52 pt-5 pb-2 px-1 overflow-x-auto border-b border-slate-200/80 dark:border-slate-700/70">
               {chartRows.map((row) => {
                 const heightPct = Math.max(8, Math.round((row.totalCost / maxDayCost) * 100));
                 return (
@@ -501,15 +508,15 @@ export const CenterCostAnalytics: React.FC = () => {
                     className="flex-1 min-w-[32px] flex flex-col items-center justify-end h-full group"
                     title={`${formatDateDDMMYYYY(row.date)} (${row.dayLabel}): ₹${row.totalCost.toFixed(0)}`}
                   >
-                    <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 mb-1 opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
+                    <span className="text-[9px] font-black text-orange-600 dark:text-amber-300 mb-1.5 opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
                       ₹{Math.round(row.totalCost).toLocaleString('en-IN')}
                     </span>
                     <div
                       style={{ height: `${heightPct}%` }}
-                      className={`w-full max-w-[34px] rounded-t-lg transition-all ${
+                      className={`w-full max-w-[34px] rounded-t-lg transition-all duration-300 border-t ${
                         row.isEkadashi
-                          ? 'bg-gradient-to-t from-purple-600 to-fuchsia-400'
-                          : 'bg-gradient-to-t from-orange-500 to-amber-400 group-hover:from-orange-600 group-hover:to-amber-500'
+                          ? 'bg-gradient-to-t from-violet-600 via-fuchsia-500 to-pink-400 border-fuchsia-200/80 shadow-[0_0_14px_rgba(217,70,239,0.75)] group-hover:shadow-[0_0_22px_rgba(232,121,249,0.95)] group-hover:brightness-110'
+                          : 'bg-gradient-to-t from-orange-600 via-orange-500 to-yellow-300 border-amber-100/90 shadow-[0_0_14px_rgba(249,115,22,0.7)] group-hover:shadow-[0_0_22px_rgba(251,146,60,0.95)] group-hover:brightness-110'
                       }`}
                     />
                     <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 mt-1.5 whitespace-nowrap">
@@ -532,23 +539,28 @@ export const CenterCostAnalytics: React.FC = () => {
               Current stock valuation distribution
             </p>
           </div>
-          <div className="space-y-3">
-            {categoryBreakdown.slice(0, 6).map((cat) => (
-              <div key={cat.category} className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="font-bold text-slate-700 dark:text-slate-200">{cat.category}</span>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    ₹{cat.value.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({cat.percent.toFixed(0)}%)
-                  </span>
+          <div className="space-y-3.5">
+            {categoryBreakdown.slice(0, 6).map((cat) => {
+              const barStyle =
+                CATEGORY_BAR_STYLES[cat.category] ||
+                'bg-gradient-to-r from-indigo-500 via-violet-400 to-fuchsia-400 shadow-[0_0_12px_rgba(139,92,246,0.8)]';
+              return (
+                <div key={cat.category} className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="font-bold text-slate-700 dark:text-slate-200">{cat.category}</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      ₹{cat.value.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({cat.percent.toFixed(0)}%)
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 bg-slate-200/80 dark:bg-slate-800/90 rounded-full p-[1px]">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${barStyle}`}
+                      style={{ width: `${Math.max(4, cat.percent)}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-orange-500 to-amber-400 rounded-full"
-                    style={{ width: `${Math.max(4, cat.percent)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
