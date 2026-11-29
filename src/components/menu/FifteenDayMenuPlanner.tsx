@@ -34,6 +34,7 @@ import {
   MAX_ADVANCE_PLANS,
   MAX_ADVANCE_MONTHS,
   diffDaysISO,
+  findPreviousCyclePlan,
   formatCycleTitle,
   getActiveOrUpcomingPlans,
   getMaxAdvanceStartDateISO,
@@ -41,6 +42,7 @@ import {
   getPlanTimingStatus,
   validatePlanSchedule,
 } from '../../core/menuPlanUtils';
+import { RankedRecipeSuggestion, rankRecipesForSlot } from '../../core/stockMenuOptimizer';
 import { resolveCenterLocation } from '../../core/gaurabdaCalendarEngine';
 import { formatDateDDMMYYYY, formatUserRole } from '../../utils/formatters';
 import { useModalClose } from '../../hooks/useModalClose';
@@ -81,6 +83,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     recipes,
     recipeMap,
     patterns,
+    stockItems,
   } = useKitchen();
 
   const todayISO = formatDateISO(new Date());
@@ -180,6 +183,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
   const [dishModalTab, setDishModalTab] = useState<'recipes' | 'patterns'>('recipes');
   const [dishSearch, setDishSearch] = useState('');
   const [dishOccasionFilter, setDishOccasionFilter] = useState<'all' | 'Ashram' | Occasion>('all');
+  const [smartStockSort, setSmartStockSort] = useState<boolean>(true);
   const [isCopyDropdownOpen, setIsCopyDropdownOpen] = useState(false);
 
   const activeDay = activeMenuPlan.days[selectedDay] || {
@@ -230,7 +234,18 @@ export const FifteenDayMenuPlanner: React.FC = () => {
 
     setStartDateConflict(null);
     const centerLocation = resolveCenterLocation(currentCenter);
-    const generated = generateFull15DayMenuFromStartDate(newStartDate, recipes, activeMenuPlan, centerLocation);
+    const previousCyclePlan = findPreviousCyclePlan(newStartDate, menuPlans, activeMenuPlan.id);
+    const generated = generateFull15DayMenuFromStartDate(
+      newStartDate,
+      recipes,
+      activeMenuPlan,
+      centerLocation,
+      {
+        stockItems,
+        allPlans: menuPlans,
+        previousCyclePlan,
+      }
+    );
     const updatedWithTitle: FifteenDayMenuPlan = {
       ...generated,
       title: formatCycleTitle(generated.startDate, generated.endDate),
@@ -238,7 +253,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     saveMenuPlan(updatedWithTitle, { recordAudit: false });
     setHasUnsavedChanges(true);
     showToast(
-      `Calculated 2-week cycle (${formatDateDDMMYYYY(generated.startDate)} to ${formatDateDDMMYYYY(generated.endDate)}) and auto-filled menus! Click "Update" to save.`,
+      `Calculated 2-week cycle (${formatDateDDMMYYYY(generated.startDate)} to ${formatDateDDMMYYYY(generated.endDate)}) prioritizing existing grocery stock without repetition! Click "Update" to save.`,
       'info'
     );
   };
@@ -509,7 +524,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       isEkadashiMap[d] = !!activeMenuPlan.days[d]?.isEkadashi;
     }
 
-    const rotation = generateAshramWeeklyRotation(ashramRecipes, isEkadashiMap);
+    const rotation = generateAshramWeeklyRotation(ashramRecipes, isEkadashiMap, stockItems);
     const updatedDays = { ...activeMenuPlan.days };
 
     for (let d = 1; d <= 15; d++) {
@@ -545,7 +560,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     showToast('Applied 7-day weekly rotation for Brahmacari Ashram meals! Click "Update" to save.', 'info');
   };
 
-  // Filter recipes for Add Dish dialog
+  // Filter and rank recipes for Add Dish dialog (prioritizing existing stock + non-repetition)
   const filteredModalRecipes = useMemo(() => {
     return recipes.filter((r) => {
       if (dishOccasionFilter === 'Ashram') {
@@ -564,6 +579,47 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       return true;
     });
   }, [recipes, dishOccasionFilter, dishSearch]);
+
+  const previousCyclePlanForActive = useMemo(
+    () => findPreviousCyclePlan(activeMenuPlan.startDate, menuPlans, activeMenuPlan.id),
+    [activeMenuPlan.startDate, activeMenuPlan.id, menuPlans]
+  );
+
+  const rankedModalRecipes: RankedRecipeSuggestion[] = useMemo(() => {
+    if (!addDishModalMeal || filteredModalRecipes.length === 0) return [];
+    const slotHeadcount =
+      activeDay[addDishModalMeal]?.headcount ||
+      (addDishModalMeal.startsWith('brahmacari') ? 20 : 100);
+
+    const ranked = rankRecipesForSlot({
+      candidates: filteredModalRecipes,
+      allRecipes: recipes,
+      activePlan: activeMenuPlan,
+      previousCyclePlan: previousCyclePlanForActive,
+      dayNumber: selectedDay,
+      slotKey: addDishModalMeal,
+      headcount: slotHeadcount,
+      stockItems,
+      allPlans: menuPlans,
+    });
+
+    if (smartStockSort) return ranked;
+    const byId = new Map(ranked.map((item) => [item.recipe.id, item]));
+    return filteredModalRecipes
+      .map((r) => byId.get(r.id))
+      .filter((x): x is RankedRecipeSuggestion => Boolean(x));
+  }, [
+    addDishModalMeal,
+    filteredModalRecipes,
+    recipes,
+    activeMenuPlan,
+    previousCyclePlanForActive,
+    selectedDay,
+    activeDay,
+    stockItems,
+    menuPlans,
+    smartStockSort,
+  ]);
 
   const isPending = activeMenuPlan.status === 'pending_approval';
   const isApproved = activeMenuPlan.status === 'approved';
@@ -641,10 +697,6 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                   </button>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Plan up to {MAX_ADVANCE_PLANS} non-overlapping cycles ({MAX_ADVANCE_MONTHS} months in advance up to{' '}
-                <strong>{formatDateDDMMYYYY(maxAdvanceStartDate)}</strong>).
-              </p>
             </div>
 
             <ChevronDown
@@ -693,7 +745,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
               {formatDateDDMMYYYY(todayISO)} → {formatDateDDMMYYYY(horizonEndISO)}
             </span>
           </div>
-          <div className="relative h-5 bg-slate-200/70 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div className="relative h-5 bg-slate-200/80 dark:bg-slate-800/90 rounded-full">
             {activeUpcomingPlans.map((plan) => {
               const pStart = diffDaysISO(todayISO, plan.startDate);
               const pEnd = diffDaysISO(todayISO, plan.endDate || addDaysISO(plan.startDate, 14)) + 1;
@@ -703,14 +755,17 @@ export const FifteenDayMenuPlanner: React.FC = () => {
               const leftPct = (clippedStart / horizonTotalDays) * 100;
               const widthPct = Math.max(3, ((clippedEnd - clippedStart) / horizonTotalDays) * 100);
               const isSelected = plan.id === activeMenuPlan.id;
-              const barColor =
-                plan.status === 'approved'
-                  ? 'bg-emerald-500'
-                  : plan.status === 'pending_approval'
-                  ? 'bg-amber-500'
-                  : plan.status === 'rejected'
-                  ? 'bg-rose-500'
-                  : 'bg-indigo-500';
+              const barColorByStatus: Record<string, string> = {
+                approved:
+                  'bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-300 shadow-[0_0_12px_rgba(16,185,129,0.8)]',
+                pending_approval:
+                  'bg-gradient-to-r from-amber-500 via-orange-400 to-yellow-300 shadow-[0_0_12px_rgba(245,158,11,0.8)]',
+                rejected:
+                  'bg-gradient-to-r from-rose-600 via-pink-500 to-fuchsia-400 shadow-[0_0_12px_rgba(244,63,94,0.8)]',
+                draft:
+                  'bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-400 shadow-[0_0_12px_rgba(99,102,241,0.8)]',
+              };
+              const barColor = barColorByStatus[plan.status] || barColorByStatus.draft;
 
               return (
                 <button
@@ -719,10 +774,10 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                   onClick={() => handleSelectPlanCard(plan)}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                   title={`${plan.title} (${formatDateDDMMYYYY(plan.startDate)} → ${formatDateDDMMYYYY(plan.endDate)}) • ${plan.status.replace('_', ' ').toUpperCase()}`}
-                  className={`absolute top-0.5 bottom-0.5 rounded-full transition-all cursor-pointer ${barColor} ${
+                  className={`absolute top-0.5 bottom-0.5 rounded-full transition-all duration-300 cursor-pointer ${barColor} ${
                     isSelected
-                      ? 'ring-2 ring-slate-900 dark:ring-white z-10 brightness-110'
-                      : 'opacity-80 hover:opacity-100'
+                      ? 'ring-2 ring-slate-900 dark:ring-white z-10 brightness-110 scale-y-105'
+                      : 'opacity-85 hover:opacity-100 hover:brightness-110'
                   }`}
                 />
               );
@@ -1059,7 +1114,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       </div>
 
       {/* Repetition Validator Alert */}
-      {!repetitionCheck.isValid && (
+      {!isApproved && !repetitionCheck.isValid && (
         <div className="bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 p-4 rounded-2xl text-xs space-y-1.5 text-rose-800 dark:text-rose-300">
           <div className="flex items-center space-x-1.5 font-bold">
             <AlertTriangle className="w-4 h-4 text-rose-600" />
@@ -1640,36 +1695,53 @@ export const FifteenDayMenuPlanner: React.FC = () => {
               )}
             </div>
 
-            {/* Occasion Filter Chips (only for recipes tab) */}
+            {/* Occasion Filter Chips & Stock-First Sort (only for recipes tab) */}
             {dishModalTab === 'recipes' && (
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {(['all', 'Ashram', 'Normal', 'Ekadashi', 'Fasting'] as const).map((occ) => (
-                  <button
-                    key={occ}
-                    onClick={() => setDishOccasionFilter(occ)}
-                    className={`px-2.5 py-1 rounded-lg font-bold text-xs transition ${
-                      dishOccasionFilter === occ
-                        ? 'bg-orange-500 text-white shadow-sm'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
-                    }`}
-                  >
-                    {occ === 'all' ? 'All Occasions' : occ === 'Ashram' ? '🕉️ Ashram Specials' : occ}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap gap-1.5">
+                  {(['all', 'Ashram', 'Normal', 'Ekadashi', 'Fasting'] as const).map((occ) => (
+                    <button
+                      key={occ}
+                      onClick={() => setDishOccasionFilter(occ)}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-xs transition ${
+                        dishOccasionFilter === occ
+                          ? 'bg-orange-500 text-white shadow-sm'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
+                      }`}
+                    >
+                      {occ === 'all' ? 'All Occasions' : occ === 'Ashram' ? '🕉️ Ashram Specials' : occ}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSmartStockSort((v) => !v)}
+                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] inline-flex items-center gap-1 border transition ${
+                    smartStockSort
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+                  }`}
+                  title="Prioritize recipes using available / Use-First grocery stock without repeating recent dishes"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>{smartStockSort ? 'Stock + Variety Sort: ON' : 'Default Order'}</span>
+                </button>
               </div>
             )}
 
             {/* List Body */}
             <div className="flex-1 overflow-y-auto space-y-2 pr-1 max-h-96">
               {dishModalTab === 'recipes' ? (
-                filteredModalRecipes.length === 0 ? (
+                rankedModalRecipes.length === 0 ? (
                   <div className="py-12 text-center text-slate-400 text-xs">
                     No recipes found matching your search.
                   </div>
                 ) : (
-                  filteredModalRecipes.map((r) => {
+                  rankedModalRecipes.map(({ recipe: r, stockScore, variety }) => {
                     const isAlreadyAdded = (activeDay[addDishModalMeal]?.recipeIds || []).includes(r.id);
                     const isGrainOnEkadashi = activeDay.isEkadashi && r.occasion === 'Normal';
+                    const coveragePct = Math.round(stockScore.coverageRatio * 100);
 
                     return (
                       <div
@@ -1677,7 +1749,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                         className="bg-slate-50 dark:bg-slate-800/80 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between hover:bg-white dark:hover:bg-slate-800 transition"
                       >
                         <div className="min-w-0 flex-1 mr-3">
-                          <div className="flex items-center space-x-2">
+                          <div className="flex items-center flex-wrap gap-1.5">
                             <span className="font-extrabold text-slate-900 dark:text-white text-xs truncate">
                               {r.name}
                             </span>
@@ -1695,11 +1767,56 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                             >
                               {r.occasion}
                             </span>
+
+                            {stockScore.totalIngredients > 0 && (
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                  stockScore.isFullyInStock
+                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                                    : coveragePct >= 50
+                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                                    : 'bg-slate-200/80 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                                }`}
+                                title={`Covers ₹${stockScore.coveredCost} from existing stock; approx ₹${stockScore.missingCost} extra needed`}
+                              >
+                                {stockScore.isFullyInStock
+                                  ? `100% In Stock${stockScore.coveredCost > 0 ? ` (₹${stockScore.coveredCost})` : ''}`
+                                  : `${coveragePct}% Stock (${stockScore.missingCount} to buy)`}
+                              </span>
+                            )}
+
+                            <span
+                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                variety.tone === 'fresh'
+                                  ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300'
+                                  : variety.tone === 'ok'
+                                  ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
+                                  : variety.tone === 'cooldown'
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                                  : 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                              }`}
+                            >
+                              {variety.label}
+                            </span>
                           </div>
-                          <div className="text-[10px] text-slate-400 mt-0.5 flex items-center space-x-2">
+                          <div className="text-[10px] text-slate-400 mt-1 flex items-center flex-wrap gap-x-2 gap-y-0.5">
                             <span>{r.type} &bull; {r.mealType}</span>
                             <span>&bull;</span>
                             <span>{r.ingredients.length} ingredients</span>
+                            {stockScore.priorityMatches.length > 0 && (
+                              <span className="text-orange-600 dark:text-orange-400 font-bold inline-flex items-center gap-0.5">
+                                <Flame className="w-2.5 h-2.5" />
+                                Uses Use-First: {stockScore.priorityMatches.slice(0, 2).join(', ')}
+                                {stockScore.priorityMatches.length > 2
+                                  ? ` +${stockScore.priorityMatches.length - 2}`
+                                  : ''}
+                              </span>
+                            )}
+                            {stockScore.priorityMatches.length === 0 && stockScore.surplusMatches.length > 0 && (
+                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                Uses surplus: {stockScore.surplusMatches.slice(0, 2).join(', ')}
+                              </span>
+                            )}
                             {isGrainOnEkadashi && (
                               <span className="text-rose-600 dark:text-rose-400 font-bold">
                                 ⚠️ Non-Ekadashi Grain
@@ -1908,7 +2025,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(
                   [
-                    { id: 'autofill', label: 'Auto-Fill Menu', desc: 'Smart rotation + Ekadashi' },
+                    { id: 'autofill', label: 'Auto-Fill Menu', desc: 'Stock-first + non-repeating' },
                     { id: 'copy', label: 'Copy Existing', desc: 'Reuse dishes & pax' },
                     { id: 'blank', label: 'Blank Draft', desc: 'Dates & Ekadashi only' },
                   ] as const
