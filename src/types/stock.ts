@@ -12,6 +12,7 @@ export interface IngredientStockItem {
   price: number;              // Current price per measureIndex unit
   lastPurchasePrice?: number;
   reorderLevel: number;
+  priorityUse?: boolean;      // Mark existing/surplus grocery or leftover stock to consume first in menus
   supplier?: string;
   updatedAt: string;
 }

@@ -15,17 +15,18 @@ import {
   AlertTriangle,
   IndianRupee,
   ChevronDown,
+  Flame,
 } from 'lucide-react';
 import { Pagination } from '../common/Pagination';
 import { sanitizeNumericChange } from '../../utils/numberInput';
 import { useModalClose } from '../../hooks/useModalClose';
 
 export const StockManagement: React.FC = () => {
-  const { stockItems, recordStockPurchase, updateStockPrice, updateStockCount, addNewStockItem, openAuditModal } = useKitchen();
+  const { stockItems, recordStockPurchase, updateStockPrice, updateStockCount, toggleStockPriorityUse, addNewStockItem, openAuditModal } = useKitchen();
   const { showToast } = useToast();
 
   const [selectedCat, setSelectedCat] = useState<string>('All');
-  const [stockFilterMode, setStockFilterMode] = useState<'all' | 'low_stock' | 'missing_price'>('all');
+  const [stockFilterMode, setStockFilterMode] = useState<'all' | 'low_stock' | 'missing_price' | 'priority_use'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
@@ -75,13 +76,29 @@ export const StockManagement: React.FC = () => {
     }
   };
 
+  const handleTogglePriority = async (item: IngredientStockItem) => {
+    const next = !item.priorityUse;
+    try {
+      await toggleStockPriorityUse(item.id, next);
+      showToast(
+        next
+          ? `"${item.name}" marked as Use First — menu suggestions will prioritize using this stock!`
+          : `Removed Use First priority from "${item.name}".`,
+        'info'
+      );
+    } catch {
+      showToast('Failed to update stock priority flag.', 'error');
+    }
+  };
+
   const kpis = useMemo(() => {
     const totalValue = stockItems.reduce((sum, s) => sum + s.currentStock * s.price, 0);
     const lowStockCount = stockItems.filter(
       (s) => s.currentStock <= (s.reorderLevel ?? 10)
     ).length;
     const missingPriceCount = stockItems.filter((s) => s.price <= 0).length;
-    return { totalValue, lowStockCount, missingPriceCount };
+    const priorityCount = stockItems.filter((s) => Boolean(s.priorityUse)).length;
+    return { totalValue, lowStockCount, missingPriceCount, priorityCount };
   }, [stockItems]);
 
   const livePurchasePreview = useMemo(() => {
@@ -118,7 +135,8 @@ export const StockManagement: React.FC = () => {
     const matchMode =
       stockFilterMode === 'all' ||
       (stockFilterMode === 'low_stock' && s.currentStock <= (s.reorderLevel ?? 10)) ||
-      (stockFilterMode === 'missing_price' && s.price <= 0);
+      (stockFilterMode === 'missing_price' && s.price <= 0) ||
+      (stockFilterMode === 'priority_use' && Boolean(s.priorityUse));
     const matchSearch =
       !searchQuery.trim() ||
       s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -187,9 +205,6 @@ export const StockManagement: React.FC = () => {
           <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
             Stock & Weighted Average Price Adjuster
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Categories: <strong>Grocery, Vegetables, Fruits, Dairy</strong>. Automatically adjusts moving average prices when stock is replenished.
-          </p>
         </div>
 
         <div className="toolbar-btn-row">
@@ -317,16 +332,35 @@ export const StockManagement: React.FC = () => {
           ))}
         </div>
 
-        {/* Search Input */}
-        <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            placeholder="Search stock by name..."
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-900 dark:text-white placeholder-slate-400"
-          />
+        {/* Search + Priority Filter */}
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setStockFilterMode(stockFilterMode === 'priority_use' ? 'all' : 'priority_use');
+              setCurrentPage(1);
+            }}
+            className={`px-3 py-2 rounded-xl text-xs font-bold border transition inline-flex items-center gap-1.5 whitespace-nowrap ${
+              stockFilterMode === 'priority_use'
+                ? 'bg-orange-500 text-white border-orange-500 shadow-sm'
+                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-300'
+            }`}
+            title="Show ingredients marked Use First / Surplus for menu planning"
+          >
+            <Flame className="w-3.5 h-3.5" />
+            <span>Use First ({kpis.priorityCount})</span>
+          </button>
+
+          <div className="relative flex-1 sm:w-60">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              placeholder="Search stock by name..."
+              value={searchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-900 dark:text-white placeholder-slate-400"
+            />
+          </div>
         </div>
       </div>
 
@@ -366,6 +400,11 @@ export const StockManagement: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <div className="flex flex-wrap gap-1 justify-end">
+                        {item.priorityUse && (
+                          <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
+                            Use First
+                          </span>
+                        )}
                         {isOut && (
                           <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
                             Out of Stock
@@ -463,6 +502,19 @@ export const StockManagement: React.FC = () => {
                       <>
                         <button
                           type="button"
+                          onClick={() => handleTogglePriority(item)}
+                          className={`px-2.5 py-1.5 rounded-lg border font-bold flex items-center gap-1 ${
+                            item.priorityUse
+                              ? 'bg-orange-500 text-white border-orange-500'
+                              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                          title="Prioritize consuming this stock first in 15-day menu suggestions"
+                        >
+                          <Flame className="w-3 h-3" />
+                          <span>{item.priorityUse ? 'Priority On' : 'Use First'}</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => startInlineEdit(item)}
                           className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold flex items-center gap-1"
                         >
@@ -518,6 +570,12 @@ export const StockManagement: React.FC = () => {
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-bold text-slate-900 dark:text-white">{item.name}</span>
+                          {item.priorityUse && (
+                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300 inline-flex items-center gap-0.5">
+                              <Flame className="w-2.5 h-2.5" />
+                              Use First
+                            </span>
+                          )}
                           {isOut && (
                             <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
                               Out of Stock
@@ -605,6 +663,19 @@ export const StockManagement: React.FC = () => {
                             </>
                           ) : (
                             <>
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePriority(item)}
+                                className={`px-2 py-1.5 rounded-lg border font-semibold inline-flex items-center gap-1 transition ${
+                                  item.priorityUse
+                                    ? 'bg-orange-500 text-white border-orange-500 hover:bg-orange-600'
+                                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 dark:hover:bg-slate-700'
+                                }`}
+                                title="Mark/unmark to consume existing stock first when planning menus"
+                              >
+                                <Flame className="w-3 h-3" />
+                                <span>{item.priorityUse ? 'Priority' : 'Use First'}</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => startInlineEdit(item)}

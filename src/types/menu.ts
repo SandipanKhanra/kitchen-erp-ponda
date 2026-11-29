@@ -1,6 +1,7 @@
 import { MealType } from './recipe';
 
 export type MenuApprovalStatus = 'draft' | 'pending_approval' | 'approved' | 'rejected';
+export type MealSlotKey = 'breakfast' | 'lunch' | 'dinner' | 'brahmacariBreakfast' | 'brahmacariLunch';
 
 export interface DayMealSlot {
   patternId?: string;        // Optional link to a pre-defined Pattern (e.g. Pattern-1)

@@ -157,6 +157,26 @@ export function sortMenuPlansChronologically(plans: FifteenDayMenuPlan[]): Fifte
 }
 
 /**
+ * Finds the chronologically preceding non-rejected 15-day plan before `targetStartDate`
+ * so rollover non-repetition and prior-cycle context work seamlessly.
+ */
+export function findPreviousCyclePlan(
+  targetStartDate: string,
+  plans: FifteenDayMenuPlan[],
+  excludePlanId?: string
+): FifteenDayMenuPlan | undefined {
+  if (!targetStartDate || !plans || plans.length === 0) return undefined;
+  const sorted = sortMenuPlansChronologically(plans);
+  const earlier = sorted.filter(
+    (p) =>
+      p.status !== 'rejected' &&
+      (!excludePlanId || p.id !== excludePlanId) &&
+      (p.startDate || '') < targetStartDate
+  );
+  return earlier.length > 0 ? earlier[earlier.length - 1] : undefined;
+}
+
+/**
  * Pick the most relevant plan to display by default:
  * 1. Currently live cycle (today inside [startDate, endDate]), preferring approved
  * 2. Nearest upcoming cycle
@@ -329,6 +349,8 @@ export function buildNewMenuPlan(params: {
   recipes: Recipe[];
   location?: CenterLocation;
   sourcePlan?: FifteenDayMenuPlan;
+  stockItems?: IngredientStockItem[];
+  existingPlans?: FifteenDayMenuPlan[];
 }): FifteenDayMenuPlan {
   const startDate = addDaysISO(params.startDate, 0);
   const endDate = addDaysISO(startDate, 14);
@@ -391,11 +413,17 @@ export function buildNewMenuPlan(params: {
   };
 
   if (params.mode === 'autofill') {
+    const previousCyclePlan = findPreviousCyclePlan(startDate, params.existingPlans || [], planId);
     const filled = generateFull15DayMenuFromStartDate(
       startDate,
       params.recipes,
       basePlan,
-      params.location
+      params.location,
+      {
+        stockItems: params.stockItems,
+        allPlans: params.existingPlans,
+        previousCyclePlan,
+      }
     );
     return {
       ...filled,

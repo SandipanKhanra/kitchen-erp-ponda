@@ -14,6 +14,7 @@ import { pushNotificationService } from '../services/pushNotificationService';
 import { createEmpty15DayMenu, formatDateISO } from '../core/rotationEngine';
 import {
   buildNewMenuPlan,
+  findPreviousCyclePlan,
   selectDefaultActivePlan,
   sortMenuPlansChronologically,
   validatePlanSchedule,
@@ -39,6 +40,7 @@ interface KitchenContextType {
   }) => Promise<void>;
   updateStockPrice: (id: string, newPrice: number) => Promise<void>;
   updateStockCount: (id: string, newCount: number) => Promise<void>;
+  toggleStockPriorityUse: (id: string, priorityUse: boolean) => Promise<void>;
   addNewStockItem: (item: Omit<IngredientStockItem, 'id' | 'centerId' | 'updatedAt'>) => Promise<IngredientStockItem>;
   // Recipes (Isolated by Center, synced with Firebase)
   recipes: Recipe[];
@@ -476,6 +478,41 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setAuditLogs((prev) => [log, ...prev]);
   };
 
+  const toggleStockPriorityUse = async (id: string, priorityUse: boolean) => {
+    const item = stockMap.get(id);
+    if (!item) return;
+
+    const updatedItem: IngredientStockItem = {
+      ...item,
+      priorityUse,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setStockItems((prev) => prev.map((s) => (s.id === id ? updatedItem : s)));
+    await kitchenDbService.saveCenterStockItem(currentCenter.id, updatedItem);
+
+    const log = await kitchenDbService.logAuditAction({
+      centerId: currentCenter.id,
+      centerName: currentCenter.name,
+      category: 'stock',
+      actionType: 'STOCK_COUNT_UPDATE',
+      entityId: id,
+      entityName: item.name,
+      performedByUid: currentUser.uid,
+      performedByName: currentUser.name,
+      performedByRole: currentUser.role,
+      details: {
+        summary: priorityUse
+          ? `Marked "${item.name}" (${item.category}) as "Use First / Surplus" for priority menu consumption.`
+          : `Removed "Use First / Surplus" priority flag from "${item.name}".`,
+        previousValue: Boolean(item.priorityUse),
+        newValue: priorityUse,
+      },
+    });
+
+    setAuditLogs((prev) => [log, ...prev]);
+  };
+
   const addNewStockItem = async (
     itemData: Omit<IngredientStockItem, 'id' | 'centerId' | 'updatedAt'>
   ) => {
@@ -643,6 +680,8 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
       recipes,
       location: centerLocation,
       sourcePlan,
+      stockItems,
+      existingPlans: menuPlans,
     });
 
     const finalizedPlan: FifteenDayMenuPlan = isCreatedBySAdmin
@@ -988,9 +1027,13 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     () => new Set(recipes.filter((r) => r.type === 'Ashram' || r.isAshramSpecific).map((r) => r.id)),
     [recipes]
   );
+  const previousCyclePlan = useMemo(
+    () => findPreviousCyclePlan(activeMenuPlan.startDate, menuPlans, activeMenuPlan.id),
+    [activeMenuPlan.startDate, activeMenuPlan.id, menuPlans]
+  );
   const repetitionCheck = useMemo(
-    () => validateMenuRepetition(activeMenuPlan, recipeNameMap, undefined, ashramRecipeIds),
-    [activeMenuPlan, recipeNameMap, ashramRecipeIds]
+    () => validateMenuRepetition(activeMenuPlan, recipeNameMap, previousCyclePlan, ashramRecipeIds),
+    [activeMenuPlan, recipeNameMap, previousCyclePlan, ashramRecipeIds]
   );
 
   const syncAllWithFirestore = async () => {
@@ -1164,6 +1207,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
         recordStockPurchase,
         updateStockPrice,
         updateStockCount,
+        toggleStockPriorityUse,
         addNewStockItem,
         recipes,
         recipeMap,
