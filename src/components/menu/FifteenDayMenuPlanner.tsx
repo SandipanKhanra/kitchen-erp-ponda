@@ -745,7 +745,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
               {formatDateDDMMYYYY(todayISO)} → {formatDateDDMMYYYY(horizonEndISO)}
             </span>
           </div>
-          <div className="relative h-5 bg-slate-200/80 dark:bg-slate-800/90 rounded-full">
+          <div className="relative h-5 bg-slate-200/75 dark:bg-slate-800 rounded-full overflow-hidden">
             {activeUpcomingPlans.map((plan) => {
               const pStart = diffDaysISO(todayISO, plan.startDate);
               const pEnd = diffDaysISO(todayISO, plan.endDate || addDaysISO(plan.startDate, 14)) + 1;
@@ -757,13 +757,13 @@ export const FifteenDayMenuPlanner: React.FC = () => {
               const isSelected = plan.id === activeMenuPlan.id;
               const barColorByStatus: Record<string, string> = {
                 approved:
-                  'bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-300 shadow-[0_0_12px_rgba(16,185,129,0.8)]',
+                  'bg-gradient-to-r from-emerald-500 to-teal-400 ring-1 ring-inset ring-white/25 hover:shadow-[0_2px_10px_rgba(16,185,129,0.3)]',
                 pending_approval:
-                  'bg-gradient-to-r from-amber-500 via-orange-400 to-yellow-300 shadow-[0_0_12px_rgba(245,158,11,0.8)]',
+                  'bg-gradient-to-r from-amber-500 to-orange-400 ring-1 ring-inset ring-white/25 hover:shadow-[0_2px_10px_rgba(245,158,11,0.3)]',
                 rejected:
-                  'bg-gradient-to-r from-rose-600 via-pink-500 to-fuchsia-400 shadow-[0_0_12px_rgba(244,63,94,0.8)]',
+                  'bg-gradient-to-r from-rose-500 to-pink-400 ring-1 ring-inset ring-white/25 hover:shadow-[0_2px_10px_rgba(244,63,94,0.3)]',
                 draft:
-                  'bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-400 shadow-[0_0_12px_rgba(99,102,241,0.8)]',
+                  'bg-gradient-to-r from-indigo-500 to-violet-400 ring-1 ring-inset ring-white/25 hover:shadow-[0_2px_10px_rgba(99,102,241,0.3)]',
               };
               const barColor = barColorByStatus[plan.status] || barColorByStatus.draft;
 
@@ -774,10 +774,10 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                   onClick={() => handleSelectPlanCard(plan)}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                   title={`${plan.title} (${formatDateDDMMYYYY(plan.startDate)} → ${formatDateDDMMYYYY(plan.endDate)}) • ${plan.status.replace('_', ' ').toUpperCase()}`}
-                  className={`absolute top-0.5 bottom-0.5 rounded-full transition-all duration-300 cursor-pointer ${barColor} ${
+                  className={`absolute top-0.5 bottom-0.5 rounded-full transition-all duration-200 cursor-pointer ${barColor} ${
                     isSelected
-                      ? 'ring-2 ring-slate-900 dark:ring-white z-10 brightness-110 scale-y-105'
-                      : 'opacity-85 hover:opacity-100 hover:brightness-110'
+                      ? 'ring-2 ring-slate-900 dark:ring-white z-10 brightness-105'
+                      : 'opacity-85 hover:opacity-100'
                   }`}
                 />
               );

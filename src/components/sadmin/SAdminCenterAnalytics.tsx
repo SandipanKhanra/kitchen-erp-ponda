@@ -338,12 +338,12 @@ export const SAdminCenterAnalytics: React.FC = () => {
                 </p>
               </div>
               <div className="flex items-center space-x-3 text-[10px] font-bold">
-                <span className="flex items-center space-x-1.5 text-orange-600 dark:text-amber-300">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-r from-orange-500 to-yellow-300 shadow-[0_0_8px_rgba(251,146,60,0.85)] inline-block" />
+                <span className="flex items-center space-x-1.5 text-orange-600 dark:text-orange-400">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-r from-orange-500 to-amber-400 inline-block" />
                   <span>15-Day Menu Cost</span>
                 </span>
-                <span className="flex items-center space-x-1.5 text-emerald-600 dark:text-cyan-300">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-r from-emerald-500 to-cyan-300 shadow-[0_0_8px_rgba(45,212,191,0.85)] inline-block" />
+                <span className="flex items-center space-x-1.5 text-emerald-600 dark:text-emerald-400">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-r from-emerald-500 to-teal-400 inline-block" />
                   <span>Stock Asset Value</span>
                 </span>
               </div>
@@ -351,7 +351,7 @@ export const SAdminCenterAnalytics: React.FC = () => {
 
             <div className="space-y-3.5">
               {reports.map((r) => (
-                <div key={r.centerId} className="space-y-1.5">
+                <div key={r.centerId} className="space-y-1.5 group">
                   <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 text-xs">
                     <span className="font-bold text-slate-800 dark:text-slate-100">
                       {r.centerName}{' '}
@@ -363,17 +363,17 @@ export const SAdminCenterAnalytics: React.FC = () => {
                     </span>
                   </div>
                   <div className="space-y-1.5">
-                    <div className="w-full h-2.5 bg-slate-200/80 dark:bg-slate-800/90 rounded-full p-[1px]">
+                    <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-orange-600 via-amber-500 to-yellow-300 shadow-[0_0_12px_rgba(249,115,22,0.8)] rounded-full transition-all duration-300"
+                        className="h-full bg-gradient-to-r from-orange-500 to-amber-400 ring-1 ring-inset ring-white/25 group-hover:shadow-[0_2px_10px_rgba(249,115,22,0.28)] rounded-full transition-all duration-200"
                         style={{
                           width: `${Math.max(2, (r.menuCost15Days / maxCenterCost) * 100)}%`,
                         }}
                       />
                     </div>
-                    <div className="w-full h-2.5 bg-slate-200/80 dark:bg-slate-800/90 rounded-full p-[1px]">
+                    <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-300 shadow-[0_0_12px_rgba(20,184,166,0.8)] rounded-full transition-all duration-300"
+                        className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 ring-1 ring-inset ring-white/25 group-hover:shadow-[0_2px_10px_rgba(16,185,129,0.28)] rounded-full transition-all duration-200"
                         style={{
                           width: `${Math.max(2, (r.stockAssetValue / maxCenterCost) * 100)}%`,
                         }}
