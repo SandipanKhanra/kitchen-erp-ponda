@@ -12,8 +12,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { VaishnavaOccasion } from '../../types/vaishnavaCalendar';
 import {
-  AlertCircle,
-  CheckCircle,
   Search,
   MapPin,
   Sun,
@@ -123,7 +121,7 @@ export const VaishnavaCalendarView: React.FC = () => {
               GCAL / GAURABDA ENGINE
             </span>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Vaishnava Calendar & Fasting Rules
+              Vaishnava Calendar
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -180,29 +178,6 @@ export const VaishnavaCalendarView: React.FC = () => {
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
             <span>{isSyncing ? 'Syncing...' : 'Sync Calendar'}</span>
           </button>
-        </div>
-      </div>
-
-      {/* Guidelines Box */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-        <div className="bg-rose-50/90 dark:bg-rose-950/40 backdrop-blur-sm border-y border-r border-rose-200/80 dark:border-rose-900/80 border-l-4 border-l-rose-500 p-5 rounded-3xl space-y-2">
-          <div className="flex items-center space-x-2 text-rose-700 dark:text-rose-400 font-black">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            <span>Strictly Prohibited on Ekadashi &amp; Grain Fasts</span>
-          </div>
-          <p className="text-rose-900 dark:text-rose-300 leading-relaxed">
-            All grains, wheat, rice, corn, mustard seeds/oil, toor dal, moong dal, urad dal, chana, beans, peas, and sesame seeds (except on Shat-tila Ekadashi).
-          </p>
-        </div>
-
-        <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 p-5 rounded-3xl space-y-2">
-          <div className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400 font-black">
-            <CheckCircle className="w-4 h-4 flex-shrink-0" />
-            <span>Permitted Ekadashi Prasadam Ingredients</span>
-          </div>
-          <p className="text-emerald-900 dark:text-emerald-300 leading-relaxed">
-            Sama Rice (Barnyard Millet), Sabudana (Tapioca pearls), Buckwheat (Kuttu), Pure Desi Cow Ghee, Paneer, Cow Milk, Potatoes, Himalayan Sendha Rock Salt, and Fresh Fruits.
-          </p>
         </div>
       </div>
 
@@ -278,10 +253,6 @@ export const VaishnavaCalendarView: React.FC = () => {
                   )}
                 </div>
               )}
-
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 text-xs text-purple-600 dark:text-purple-400 font-bold">
-                Rule: {occ.fastingRule}
-              </div>
             </div>
           ))
         )}

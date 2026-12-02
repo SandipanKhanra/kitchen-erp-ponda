@@ -21,7 +21,7 @@ A modern, easy-to-use **Kitchen Management & Prasadam Planning ERP** built for *
 - **Advance Multi-Cycle Scheduling**: Create and manage up to **6 non-overlapping 15-day plans (3 months ahead)** with a visual horizon timeline bar, cycle copy (`Copy From...`), and real-time date conflict checks.
 - **Stock-First, Non-Repeating Auto-Fill**: Pick a **Start Date** (or **Auto-Fill 2 Weeks**) and the planner maximizes consumption of existing inventory—especially **Use First / Surplus** Grocery items—via Day 1 → Day 15 virtual stock simulation while strictly preventing same-day, consecutive-day, cooldown, and previous-cycle Day 15 → Day 1 rollover repeats.
 - **Smart Add Dish Ranking**: Live badges show `% In Stock`, `Uses Use-First` / surplus ingredients, and `Fresh` / cooldown variety status when adding or swapping dishes manually.
-- **Ekadashi Guard & Ashram Rotation**: Automatically detects Ekadashi/fasting dates from the Vaishnava Calendar and provides one-click **Auto-Rotate Ashram** 7-day weekly rotation.
+- **Ekadashi & Ashram Rotation**: Automatically detects Ekadashi/fasting dates from the Vaishnava Calendar and provides one-click **Auto-Rotate Ashram** 7-day weekly rotation.
 - **Save & Maker-Checker Approval**: Edit freely in draft mode, then click **Update** to save to Firestore and record the change in **Audit History**. Admins can approve menus created by devotees or other admins (finalized approved plans automatically clear planning repetition warnings).
 
 ---

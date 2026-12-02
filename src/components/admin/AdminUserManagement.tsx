@@ -123,9 +123,6 @@ export const AdminUserManagement: React.FC = () => {
             <h3 className="font-bold text-slate-900 dark:text-white text-sm">
               Registered Devotees in {currentCenter.name}
             </h3>
-            <span className="text-xs text-slate-400">
-              Rule: Admins can promote existing devotees to Admin or remove Admin role.
-            </span>
           </div>
 
           <div className="relative w-full sm:w-64">

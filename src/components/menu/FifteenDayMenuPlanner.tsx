@@ -1040,7 +1040,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
               <div className="flex items-center space-x-1.5 text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-900/40 px-3 py-2 rounded-xl border border-amber-300">
                 <Info className="w-4 h-4 text-amber-600" />
                 <span className="font-semibold">
-                  Under <strong>Maker-Checker policy</strong>, another admin must review and approve.
+                  Awaiting review from another Center Admin.
                 </span>
               </div>
             )}
@@ -1118,7 +1118,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
         <div className="bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 p-4 rounded-2xl text-xs space-y-1.5 text-rose-800 dark:text-rose-300">
           <div className="flex items-center space-x-1.5 font-bold">
             <AlertTriangle className="w-4 h-4 text-rose-600" />
-            <span>Repetition Rule Warning: Dishes repeating across 15 days</span>
+            <span>Repeated Dishes</span>
           </div>
           <ul className="list-disc list-inside space-y-0.5 text-[11px] opacity-90">
             {repetitionCheck.violations.slice(0, 3).map((v, i) => (
@@ -1197,11 +1197,6 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                 </span>
               )}
             </div>
-            {activeDay.isEkadashi && (
-              <p className="text-xs text-purple-600 dark:text-purple-400 mt-1 font-semibold">
-                ISKCON Vaishnava Rule Enforced: Strictly grain-free menus (Sama rice, Sabudana, Paneer, Fruit, Milk only).
-              </p>
-            )}
           </div>
 
           {/* Day Menu Editing Toolbar */}
