@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ChefHat,
   Flame,
   Layers,
   ShoppingBag,
@@ -17,6 +16,11 @@ import {
 import { NavTab } from '../layout/Navbar';
 import { useAuth } from '../../context/AuthContext';
 import { useModalClose } from '../../hooks/useModalClose';
+import { AppLogo } from './AppLogo';
+
+const TourBrandMark: React.FC<{ className?: string }> = ({ className }) => (
+  <AppLogo variant="mark" className={className} />
+);
 
 interface GuidedTourModalProps {
   isOpen: boolean;
@@ -58,7 +62,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
           'Everything is scoped to your assigned Kitchen Center.',
           'You can replay this tour anytime using the "?" button in the top bar.',
         ],
-        icon: ChefHat,
+        icon: TourBrandMark,
         accentClass: 'from-orange-500 to-amber-500',
         tab: 'menu_planner',
       },

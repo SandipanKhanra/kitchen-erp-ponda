@@ -1,5 +1,6 @@
 import React from 'react';
-import { ChefHat, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { AppLogo } from './AppLogo';
 
 interface LoadingSpinnerProps {
   size?: 'xs' | 'sm' | 'md' | 'lg';
@@ -40,9 +41,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
           style={{ animationDirection: 'reverse', animationDuration: '1.5s' }}
         />
         {/* Center emblem */}
-        <div className="p-4 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-xl shadow-orange-500/30">
-          <ChefHat className="w-8 h-8" />
-        </div>
+        <AppLogo variant="badge" className="w-16 h-16 drop-shadow-xl" />
       </div>
 
       <h2 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">

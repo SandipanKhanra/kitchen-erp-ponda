@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useKitchen } from '../../context/KitchenContext';
+import { AppLogo } from '../common/AppLogo';
 import {
-  ChefHat,
   Calendar,
   ShoppingBag,
   ShieldCheck,
@@ -274,9 +274,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer select-none"
             onClick={() => handleTabClick('menu_planner')}
           >
-            <div className="bg-gradient-to-tr from-amber-500 to-orange-500 text-white p-2 sm:p-2.5 rounded-2xl shadow-lg shadow-orange-500/25 flex-shrink-0">
-              <ChefHat className="w-5 h-5 sm:w-6 sm:h-6" />
-            </div>
+            <AppLogo variant="badge" className="w-10 h-10 sm:w-11 sm:h-11 drop-shadow-md flex-shrink-0" />
             <div className="min-w-0">
               <span className="font-extrabold text-lg sm:text-xl tracking-tight text-slate-900 dark:text-white truncate block">
                 Ponda Kitchen ERP

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { LoginForm } from './LoginForm';
 import { SignupForm } from './SignupForm';
-import { ChefHat, X, Sun, Moon } from 'lucide-react';
+import { X, Sun, Moon } from 'lucide-react';
+import { AppLogo } from '../common/AppLogo';
 import { useKitchen } from '../../context/KitchenContext';
 import { useToast } from '../../context/ToastContext';
 import { useModalClose } from '../../hooks/useModalClose';
@@ -93,8 +94,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
         {/* Header Branding */}
         <div className="text-center mb-5">
-          <div className="inline-flex items-center justify-center p-2.5 sm:p-3 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-xl shadow-orange-500/25 mb-2.5">
-            <ChefHat className="w-6 h-6 sm:w-7 sm:h-7" />
+          <div className="inline-flex items-center justify-center mb-2">
+            <AppLogo variant="badge" className="w-12 h-12 sm:w-14 sm:h-14 drop-shadow-lg" />
           </div>
           <div className="flex items-center justify-center">
             <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">

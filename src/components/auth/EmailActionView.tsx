@@ -7,7 +7,8 @@ import {
 import { auth } from '../../config/firebase';
 import { useToast } from '../../context/ToastContext';
 import { LoadingSpinner } from '../common/LoadingSpinner';
-import { ChefHat, CheckCircle2, AlertCircle, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { AppLogo } from '../common/AppLogo';
+import { CheckCircle2, AlertCircle, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 
 interface EmailActionViewProps {
   onDone: () => void;
@@ -95,8 +96,8 @@ export const EmailActionView: React.FC<EmailActionViewProps> = ({ onDone }) => {
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="relative w-full max-w-md bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl rounded-3xl shadow-2xl border-x border-slate-200/70 dark:border-slate-800/70 border-t-2 border-t-orange-500/80 border-b-2 border-b-indigo-500/45 p-6 sm:p-8 text-center space-y-5">
-        <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-xl shadow-orange-500/25">
-          <ChefHat className="w-7 h-7" />
+        <div className="inline-flex items-center justify-center">
+          <AppLogo variant="badge" className="w-14 h-14 drop-shadow-lg" />
         </div>
 
         <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
