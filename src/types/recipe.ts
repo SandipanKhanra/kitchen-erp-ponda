@@ -3,6 +3,7 @@ export type MealType = 'Breakfast' | 'Lunch' | 'Dinner' | 'High Tea / Snacks' | 
 export type RecipeType = 'Beverage' | 'Snack' | 'Sweet' | 'Curry' | 'Rice' | 'Bread' | 'Salad' | 'Dal' | 'Ashram' | 'Other';
 export type MeasurableIndex = 'per person' | 'kg' | 'litre' | 'piece';
 export type YieldConversionMode = 'persons_fed' | 'serving_size';
+export type PatternIntensity = 'Light' | 'Medium' | 'Heavy';
 
 export interface RecipeIngredientItem {
   ingredientId: string;
@@ -38,6 +39,7 @@ export interface MenuPattern {
   centerId: string;
   name: string;               // e.g. "Pattern 1 - Traditional Raj Bhog"
   mealType: MealType;
+  intensity?: PatternIntensity; // Light, Medium, Heavy (defaults to Medium for legacy patterns)
   recipeIds: string[];        // Recipes contained in this pattern
   description?: string;
   createdAt: string;

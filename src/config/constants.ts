@@ -1,5 +1,11 @@
 import { BaseUnit, IngredientCategory } from '../types/ingredient';
-import { MealType } from '../types/recipe';
+import { MealType, PatternIntensity } from '../types/recipe';
+
+export const PATTERN_INTENSITY_BADGE: Record<PatternIntensity, string> = {
+  Light: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+  Medium: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+  Heavy: 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+};
 
 export const BASE_UNITS: BaseUnit[] = ['kg', 'g', 'L', 'ml', 'pcs', 'pack', 'dozen'];
 

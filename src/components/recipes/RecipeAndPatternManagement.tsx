@@ -3,8 +3,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useKitchen } from '../../context/KitchenContext';
 import { useToast } from '../../context/ToastContext';
 import { Plus, Trash2, Layers, Utensils, Sparkles, Check, Edit3, Search, History, Building2, ChevronDown } from 'lucide-react';
-import { Recipe, MenuPattern, Occasion, MealType, RecipeType, MeasurableIndex } from '../../types/recipe';
-import { MEAL_TYPES } from '../../config/constants';
+import { Recipe, MenuPattern, Occasion, MealType, RecipeType, MeasurableIndex, PatternIntensity } from '../../types/recipe';
+import { MEAL_TYPES, PATTERN_INTENSITY_BADGE } from '../../config/constants';
 import { Pagination } from '../common/Pagination';
 import { sanitizeNumericChange } from '../../utils/numberInput';
 import { useModalClose } from '../../hooks/useModalClose';
@@ -52,6 +52,8 @@ export const RecipeAndPatternManagement: React.FC = () => {
   const [editingPatternId, setEditingPatternId] = useState<string | null>(null);
   const [patternName, setPatternName] = useState('');
   const [patternMealType, setPatternMealType] = useState<MealType>('Lunch');
+  const [patternIntensity, setPatternIntensity] = useState<PatternIntensity>('Medium');
+  const [patternIntensityFilter, setPatternIntensityFilter] = useState<'All' | PatternIntensity>('All');
   const [selectedRecipeIds, setSelectedRecipeIds] = useState<string[]>([]);
   const [patternDesc, setPatternDesc] = useState('');
 
@@ -110,6 +112,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
     setEditingPatternId(null);
     setPatternName('');
     setPatternMealType('Lunch');
+    setPatternIntensity('Medium');
     setSelectedRecipeIds([]);
     setPatternDesc('');
     setIsPatternModalOpen(true);
@@ -119,6 +122,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
     setEditingPatternId(pat.id);
     setPatternName(pat.name);
     setPatternMealType(pat.mealType);
+    setPatternIntensity(pat.intensity || 'Medium');
     setSelectedRecipeIds([...pat.recipeIds]);
     setPatternDesc(pat.description || '');
     setIsPatternModalOpen(true);
@@ -288,6 +292,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
         centerId: currentCenter.id,
         name: patternName.trim(),
         mealType: patternMealType,
+        intensity: patternIntensity,
         recipeIds: selectedRecipeIds,
         description: patternDesc,
         createdAt: existingPattern?.createdAt || new Date().toISOString(),
@@ -321,12 +326,17 @@ export const RecipeAndPatternManagement: React.FC = () => {
     recipePage * recipePageSize
   );
 
-  const filteredPatterns = patterns.filter(
-    (p) =>
+  const filteredPatterns = patterns.filter((p) => {
+    const intensity = p.intensity || 'Medium';
+    const matchIntensity =
+      patternIntensityFilter === 'All' || intensity === patternIntensityFilter;
+    const matchSearch =
       !searchQuery.trim() ||
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.mealType.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+      p.mealType.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      intensity.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchIntensity && matchSearch;
+  });
   const paginatedPatterns = filteredPatterns.slice(
     (patternPage - 1) * patternPageSize,
     patternPage * patternPageSize
@@ -528,6 +538,28 @@ export const RecipeAndPatternManagement: React.FC = () => {
       {/* View 2: Patterns (Only Admin) */}
       {activeTab === 'patterns' && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {(['All', 'Light', 'Medium', 'Heavy'] as const).map((level) => (
+              <button
+                key={level}
+                type="button"
+                onClick={() => {
+                  setPatternIntensityFilter(level);
+                  setPatternPage(1);
+                }}
+                className={`px-3 py-1 rounded-xl font-bold transition border ${
+                  patternIntensityFilter === level
+                    ? 'bg-orange-500 text-white border-orange-500 shadow-sm'
+                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-300'
+                }`}
+              >
+                {level === 'All'
+                  ? `All Categories (${patterns.length})`
+                  : `${level} (${patterns.filter((p) => (p.intensity || 'Medium') === level).length})`}
+              </button>
+            ))}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {paginatedPatterns.length === 0 ? (
               <div className="col-span-full py-12 text-center text-slate-400 text-xs">
@@ -537,6 +569,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
               paginatedPatterns.map((pat, idx) => {
                 const isMobileExpanded =
                   focusedPatternIdMobile === pat.id || (focusedPatternIdMobile === null && idx === 0);
+                const patIntensity: PatternIntensity = pat.intensity || 'Medium';
                 return (
                 <div
                   key={pat.id}
@@ -545,9 +578,16 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 >
                   <div className="flex justify-between items-start gap-2">
                     <div>
-                      <span className="text-[10px] font-black uppercase bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-400 px-2 py-0.5 rounded">
-                        {pat.mealType} Pattern
-                      </span>
+                      <div className="flex items-center flex-wrap gap-1.5">
+                        <span className="text-[10px] font-black uppercase bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-400 px-2 py-0.5 rounded">
+                          {pat.mealType} Pattern
+                        </span>
+                        <span
+                          className={`text-[10px] font-black uppercase px-2 py-0.5 rounded border ${PATTERN_INTENSITY_BADGE[patIntensity]}`}
+                        >
+                          {patIntensity}
+                        </span>
+                      </div>
                       <h3 className="font-extrabold text-slate-900 dark:text-white text-base mt-1">
                         {pat.name}
                       </h3>
@@ -974,17 +1014,39 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300">Meal Slot</label>
-                <select
-                  value={patternMealType}
-                  onChange={(e) => setPatternMealType(e.target.value as MealType)}
-                  className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                >
-                  <option value="Breakfast">Breakfast</option>
-                  <option value="Lunch">Lunch</option>
-                  <option value="Dinner">Dinner</option>
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block">Meal Slot</label>
+                  <select
+                    value={patternMealType}
+                    onChange={(e) => setPatternMealType(e.target.value as MealType)}
+                    className="w-full h-9 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-semibold"
+                  >
+                    <option value="Breakfast">Breakfast</option>
+                    <option value="Lunch">Lunch</option>
+                    <option value="Dinner">Dinner</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block">Pattern Category</label>
+                  <div className="grid grid-cols-3 gap-1 mt-1 p-0.5 h-9 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                    {(['Light', 'Medium', 'Heavy'] as const).map((level) => (
+                      <button
+                        key={level}
+                        type="button"
+                        onClick={() => setPatternIntensity(level)}
+                        className={`rounded-lg font-bold text-[11px] transition ${
+                          patternIntensity === level
+                            ? 'bg-orange-500 text-white shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {level}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <div>

@@ -1,5 +1,5 @@
 import { FifteenDayMenuPlan, MealSlotKey } from '../types/menu';
-import { Recipe } from '../types/recipe';
+import { MenuPattern, PatternIntensity, Recipe } from '../types/recipe';
 import { IngredientStockItem } from '../types/stock';
 import { convertToBaseUnit, roundKitchenQuantity } from './unitConverter';
 import { getEffectiveServingsPerYield, getRecipeScaleMultiplier } from './patternScaler';
@@ -187,21 +187,20 @@ export function buildRemainingStockForPlanSlot(params: {
 }
 
 /**
- * Scores how effectively a recipe utilizes available (especially Grocery / Use-First / surplus / idle) stock.
+ * Core stock-utilization scorer shared across individual recipes and multi-dish patterns.
  */
-export function scoreRecipeAgainstStock(
-  recipe: Recipe,
-  headcount: number,
+function scoreDemandMapAgainstStock(
+  entityId: string,
+  demand: Map<string, number>,
   virtualStock: Map<string, number>,
   stockMap: Map<string, IngredientStockItem>,
   nowMs = Date.now()
 ): RecipeStockScore {
-  const demand = computeScaledRecipeDemand(recipe, headcount, stockMap);
   const totalIngredients = demand.size;
 
   if (totalIngredients === 0) {
     return {
-      recipeId: recipe.id,
+      recipeId: entityId,
       coverageRatio: 0,
       coveredCost: 0,
       missingCost: 0,
@@ -256,7 +255,6 @@ export function scoreRecipeAgainstStock(
       }
 
       if (stockItem.category === 'Grocery') {
-        // Reward draining surplus/idle grocery stock
         if (isSurplus) {
           const excessFactor = Math.min(0.35, ((available - reorderLevel) / Math.max(10, reorderLevel)) * 0.2);
           drainBonus += 0.28 + excessFactor;
@@ -271,7 +269,6 @@ export function scoreRecipeAgainstStock(
         drainBonus += 0.12;
       }
 
-      // Gentle tie-breaker for older idle inventory left over from prior cycles
       if (stockItem.updatedAt) {
         const updatedMs = new Date(stockItem.updatedAt).getTime();
         if (!isNaN(updatedMs) && nowMs > updatedMs) {
@@ -295,7 +292,7 @@ export function scoreRecipeAgainstStock(
     Math.min(20, missingCount * 4);
 
   return {
-    recipeId: recipe.id,
+    recipeId: entityId,
     coverageRatio,
     coveredCost: Math.round(coveredCost),
     missingCost: Math.round(missingCost),
@@ -307,6 +304,20 @@ export function scoreRecipeAgainstStock(
     surplusMatches,
     compositeScore,
   };
+}
+
+/**
+ * Scores how effectively a recipe utilizes available (especially Grocery / Use-First / surplus / idle) stock.
+ */
+export function scoreRecipeAgainstStock(
+  recipe: Recipe,
+  headcount: number,
+  virtualStock: Map<string, number>,
+  stockMap: Map<string, IngredientStockItem>,
+  nowMs = Date.now()
+): RecipeStockScore {
+  const demand = computeScaledRecipeDemand(recipe, headcount, stockMap);
+  return scoreDemandMapAgainstStock(recipe.id, demand, virtualStock, stockMap, nowMs);
 }
 
 /**
@@ -584,4 +595,399 @@ export function rankRecipesForSlot(params: {
   });
 
   return ranked;
+}
+
+export type GeneralMealSlotKey = 'breakfast' | 'lunch' | 'dinner';
+
+export interface RankedPatternSuggestion {
+  pattern: MenuPattern;
+  intensity: PatternIntensity;
+  recipes: Recipe[];
+  isMealMatch: boolean;
+  isEkadashiValid: boolean;
+  ekadashiBlockingNames: string[];
+  worstVariety: RecipeVarietyStatus;
+  stockScore: RecipeStockScore;
+}
+
+export interface PatternScheduleTarget {
+  slotKey: GeneralMealSlotKey;
+  intensity: PatternIntensity;
+}
+
+export interface PatternScheduleResult {
+  updatedPlan: FifteenDayMenuPlan;
+  applied: Array<{
+    dayNumber: number;
+    date: string;
+    slotKey: GeneralMealSlotKey;
+    intensity: PatternIntensity;
+    patternName: string;
+    recipeCount: number;
+  }>;
+  skipped: Array<{
+    dayNumber: number;
+    date: string;
+    slotKey: GeneralMealSlotKey;
+    intensity: PatternIntensity;
+    reason: string;
+  }>;
+}
+
+/**
+ * Checks whether a MenuPattern's mealType is compatible with the target schedule slot.
+ */
+export function isPatternCompatibleWithSlot(
+  patternMealType: MenuPattern['mealType'],
+  slotKey: MealSlotKey
+): boolean {
+  switch (slotKey) {
+    case 'breakfast':
+      return patternMealType === 'Breakfast';
+    case 'lunch':
+      return patternMealType === 'Lunch' || patternMealType === 'Special Feast';
+    case 'dinner':
+      return patternMealType === 'Dinner' || patternMealType === 'High Tea / Snacks';
+    case 'brahmacariBreakfast':
+      return patternMealType === 'Ashram Breakfast' || patternMealType === 'Breakfast';
+    case 'brahmacariLunch':
+      return patternMealType === 'Ashram Lunch' || patternMealType === 'Lunch';
+    default:
+      return false;
+  }
+}
+
+function rankPatternsAgainstVirtualStock(params: {
+  patterns: MenuPattern[];
+  recipeMap: Map<string, Recipe>;
+  stockMap: Map<string, IngredientStockItem>;
+  virtualStock: Map<string, number>;
+  activePlan: FifteenDayMenuPlan;
+  previousCyclePlan?: FifteenDayMenuPlan;
+  dayNumber: number;
+  slotKey: MealSlotKey;
+  headcount: number;
+  intensityFilter?: PatternIntensity | 'All';
+  requireMealMatch?: boolean;
+}): RankedPatternSuggestion[] {
+  const {
+    patterns,
+    recipeMap,
+    stockMap,
+    virtualStock,
+    activePlan,
+    previousCyclePlan,
+    dayNumber,
+    slotKey,
+    headcount,
+    intensityFilter = 'All',
+    requireMealMatch = false,
+  } = params;
+
+  const isAshramSlot = slotKey === 'brahmacariBreakfast' || slotKey === 'brahmacariLunch';
+  const currentDay = activePlan.days?.[dayNumber];
+  const isFastingDay = Boolean(currentDay?.isEkadashi || currentDay?.isFasting);
+
+  const sameDayIds = getDaySlotRecipeSet(currentDay, isAshramSlot, slotKey);
+  const prevDayIds =
+    dayNumber > 1
+      ? getDaySlotRecipeSet(activePlan.days?.[dayNumber - 1], isAshramSlot)
+      : getDaySlotRecipeSet(previousCyclePlan?.days?.[15], isAshramSlot);
+
+  const prevCycleTailIds = new Set<string>();
+  if (previousCyclePlan) {
+    [13, 14, 15].forEach((d) => {
+      getDaySlotRecipeSet(previousCyclePlan.days?.[d], isAshramSlot).forEach((id) =>
+        prevCycleTailIds.add(id)
+      );
+    });
+  }
+
+  const usageMap = buildCycleUsageMap(activePlan, isAshramSlot, dayNumber, slotKey);
+  const nowMs = Date.now();
+
+  const candidates = patterns.filter((pat) => {
+    const patIntensity: PatternIntensity = pat.intensity || 'Medium';
+    if (intensityFilter !== 'All' && patIntensity !== intensityFilter) return false;
+    if (requireMealMatch && !isPatternCompatibleWithSlot(pat.mealType, slotKey)) return false;
+    return pat.recipeIds.length > 0;
+  });
+
+  const ranked = candidates.map((pat, idx) => {
+    const intensity: PatternIntensity = pat.intensity || 'Medium';
+    const isMealMatch = isPatternCompatibleWithSlot(pat.mealType, slotKey);
+    const resolvedRecipes = pat.recipeIds
+      .map((id) => recipeMap.get(id))
+      .filter((r): r is Recipe => Boolean(r));
+
+    // 1. Ekadashi / Fasting & Occasion rule check
+    const ekadashiBlockingNames = isFastingDay
+      ? resolvedRecipes
+          .filter((r) => r.occasion !== 'Ekadashi' && r.occasion !== 'Fasting')
+          .map((r) => r.name)
+      : [];
+    const isEkadashiValid = ekadashiBlockingNames.length === 0 && resolvedRecipes.length > 0;
+    const isOccasionPreferred = isFastingDay
+      ? isEkadashiValid
+      : resolvedRecipes.length > 0 && resolvedRecipes.every((r) => r.occasion === 'Normal');
+
+    // 2. Non-repetition check (worst violation tier among dishes in this pattern)
+    let worstVariety: RecipeVarietyStatus = {
+      tier: 0,
+      tone: 'fresh',
+      label: 'Fresh',
+      usedDays: [],
+    };
+    const distinctPoolSize = Math.max(candidates.length * 2, resolvedRecipes.length * 3, 15);
+
+    for (const r of resolvedRecipes) {
+      const v = evaluateRecipeVariety({
+        recipeId: r.id,
+        dayNumber,
+        isAshramSlot,
+        sameDayIds,
+        prevDayIds,
+        prevCycleTailIds,
+        usedDaysInCycle: usageMap.get(r.id) || [],
+        poolSize: distinctPoolSize,
+      });
+      if (v.tier > worstVariety.tier) {
+        worstVariety = v;
+      }
+    }
+
+    // 3. Combined scaled demand across all recipes in the pattern against virtual stock
+    const combinedDemand = new Map<string, number>();
+    for (const r of resolvedRecipes) {
+      const singleDemand = computeScaledRecipeDemand(r, headcount, stockMap);
+      singleDemand.forEach((qty, ingId) => {
+        combinedDemand.set(ingId, (combinedDemand.get(ingId) || 0) + qty);
+      });
+    }
+    const stockScore = scoreDemandMapAgainstStock(pat.id, combinedDemand, virtualStock, stockMap, nowMs);
+
+    return {
+      pattern: pat,
+      intensity,
+      recipes: resolvedRecipes,
+      isMealMatch,
+      isEkadashiValid,
+      ekadashiBlockingNames,
+      worstVariety,
+      stockScore,
+      _isOccasionPreferred: isOccasionPreferred,
+      _idx: idx,
+    };
+  }).sort((a, b) => {
+    if (a.isEkadashiValid !== b.isEkadashiValid) {
+      return a.isEkadashiValid ? -1 : 1;
+    }
+    if (a._isOccasionPreferred !== b._isOccasionPreferred) {
+      return a._isOccasionPreferred ? -1 : 1;
+    }
+    if (a.isMealMatch !== b.isMealMatch) {
+      return a.isMealMatch ? -1 : 1;
+    }
+    if (a.worstVariety.tier !== b.worstVariety.tier) {
+      return a.worstVariety.tier - b.worstVariety.tier;
+    }
+    if (Math.abs(b.stockScore.compositeScore - a.stockScore.compositeScore) > 0.01) {
+      return b.stockScore.compositeScore - a.stockScore.compositeScore;
+    }
+    const aRot = (a._idx - (dayNumber - 1) + candidates.length * 15) % Math.max(1, candidates.length);
+    const bRot = (b._idx - (dayNumber - 1) + candidates.length * 15) % Math.max(1, candidates.length);
+    return aRot - bRot;
+  });
+
+  return ranked.map(({ _idx, _isOccasionPreferred, ...rest }) => rest);
+}
+
+/**
+ * Ranks Meal Patterns for the Add Dish -> Meal Patterns tab using Ekadashi rules,
+ * same-day / consecutive-day non-repetition, and remaining stock fit.
+ */
+export function rankPatternsForSlot(params: {
+  patterns: MenuPattern[];
+  allRecipes: Recipe[];
+  activePlan: FifteenDayMenuPlan;
+  previousCyclePlan?: FifteenDayMenuPlan;
+  dayNumber: number;
+  slotKey: MealSlotKey;
+  headcount: number;
+  stockItems: IngredientStockItem[];
+  allPlans?: FifteenDayMenuPlan[];
+  intensityFilter?: PatternIntensity | 'All';
+}): RankedPatternSuggestion[] {
+  const recipeMap = new Map(params.allRecipes.map((r) => [r.id, r]));
+  const stockMap = new Map(params.stockItems.map((s) => [s.id, s]));
+  const virtualStock = buildRemainingStockForPlanSlot({
+    stockItems: params.stockItems,
+    recipeMap,
+    allPlans: params.allPlans,
+    activePlan: params.activePlan,
+    targetDayNumber: params.dayNumber,
+    targetSlotKey: params.slotKey,
+  });
+
+  return rankPatternsAgainstVirtualStock({
+    patterns: params.patterns,
+    recipeMap,
+    stockMap,
+    virtualStock,
+    activePlan: params.activePlan,
+    previousCyclePlan: params.previousCyclePlan,
+    dayNumber: params.dayNumber,
+    slotKey: params.slotKey,
+    headcount: params.headcount,
+    intensityFilter: params.intensityFilter,
+    requireMealMatch: false,
+  });
+}
+
+/**
+ * Schedules Light / Medium / Heavy patterns across any selected day(s) & meal slot(s)
+ * (`breakfast`, `lunch`, `dinner`), automatically choosing the best pattern for each slot
+ * while enforcing Ekadashi rules, non-repetition / rollover cooldowns, and virtual stock depletion.
+ */
+export function schedulePatternsByRulesForDays(params: {
+  activePlan: FifteenDayMenuPlan;
+  dayNumbers: number[];
+  slotTargets: PatternScheduleTarget[];
+  patterns: MenuPattern[];
+  allRecipes: Recipe[];
+  stockItems: IngredientStockItem[];
+  allPlans?: FifteenDayMenuPlan[];
+  previousCyclePlan?: FifteenDayMenuPlan;
+}): PatternScheduleResult {
+  const {
+    activePlan,
+    dayNumbers,
+    slotTargets,
+    patterns,
+    allRecipes,
+    stockItems,
+    allPlans,
+    previousCyclePlan,
+  } = params;
+
+  const recipeMap = new Map(allRecipes.map((r) => [r.id, r]));
+  const stockMap = new Map(stockItems.map((s) => [s.id, s]));
+  const virtualStock = buildAvailableVirtualStock({
+    stockItems,
+    recipeMap,
+    allPlans,
+    excludePlanId: activePlan.id,
+    targetEndDate: activePlan.endDate,
+  });
+
+  const targetSet = new Set<string>();
+  const cleanDays = Array.from(new Set(dayNumbers))
+    .filter((d) => d >= 1 && d <= 15 && activePlan.days?.[d])
+    .sort((a, b) => a - b);
+
+  cleanDays.forEach((d) => {
+    slotTargets.forEach((t) => targetSet.add(`${d}:${t.slotKey}`));
+  });
+
+  // Deduct already-planned slots on activePlan that are NOT being replaced so virtualStock stays accurate
+  for (let d = 1; d <= 15; d++) {
+    const day = activePlan.days?.[d];
+    if (!day || day.stockDeducted) continue;
+    const allSlots: Array<[MealSlotKey, FifteenDayMenuPlan['days'][number]['breakfast'] | undefined]> = [
+      ['breakfast', day.breakfast],
+      ['lunch', day.lunch],
+      ['dinner', day.dinner],
+      ['brahmacariBreakfast', day.brahmacariBreakfast],
+      ['brahmacariLunch', day.brahmacariLunch],
+    ];
+    for (const [k, slot] of allSlots) {
+      if (!slot || targetSet.has(`${d}:${k}`) || (slot.headcount || 0) <= 0) continue;
+      for (const rId of slot.recipeIds || []) {
+        const rec = recipeMap.get(rId);
+        if (rec) deductRecipeFromVirtualStock(rec, slot.headcount, virtualStock, stockMap);
+      }
+    }
+  }
+
+  const workingDays: FifteenDayMenuPlan['days'] = { ...activePlan.days };
+  const applied: PatternScheduleResult['applied'] = [];
+  const skipped: PatternScheduleResult['skipped'] = [];
+
+  for (const dayNumber of cleanDays) {
+    const day = { ...workingDays[dayNumber] };
+    workingDays[dayNumber] = day;
+
+    for (const { slotKey, intensity } of slotTargets) {
+      const existingSlot = day[slotKey] || { recipeIds: [], headcount: slotKey === 'lunch' ? 150 : 100 };
+      const headcount = existingSlot.headcount || (slotKey === 'lunch' ? 150 : 100);
+      const workingPlan: FifteenDayMenuPlan = { ...activePlan, days: workingDays };
+
+      const ranked = rankPatternsAgainstVirtualStock({
+        patterns,
+        recipeMap,
+        stockMap,
+        virtualStock,
+        activePlan: workingPlan,
+        previousCyclePlan,
+        dayNumber,
+        slotKey,
+        headcount,
+        intensityFilter: intensity,
+        requireMealMatch: true,
+      });
+
+      if (ranked.length === 0) {
+        skipped.push({
+          dayNumber,
+          date: day.date,
+          slotKey,
+          intensity,
+          reason: `No ${intensity} pattern configured for ${slotKey}.`,
+        });
+        continue;
+      }
+
+      const ekadashiSafe = ranked.filter((c) => c.isEkadashiValid);
+      if (ekadashiSafe.length === 0) {
+        skipped.push({
+          dayNumber,
+          date: day.date,
+          slotKey,
+          intensity,
+          reason: `Ekadashi day: no Ekadashi-compliant ${intensity} ${slotKey} pattern available.`,
+        });
+        continue;
+      }
+
+      const chosen = ekadashiSafe[0];
+      day[slotKey] = {
+        ...existingSlot,
+        patternId: chosen.pattern.id,
+        recipeIds: chosen.recipes.map((r) => r.id),
+      };
+
+      for (const rec of chosen.recipes) {
+        deductRecipeFromVirtualStock(rec, headcount, virtualStock, stockMap);
+      }
+
+      applied.push({
+        dayNumber,
+        date: day.date,
+        slotKey,
+        intensity,
+        patternName: chosen.pattern.name,
+        recipeCount: chosen.recipes.length,
+      });
+    }
+  }
+
+  return {
+    updatedPlan: {
+      ...activePlan,
+      days: workingDays,
+      updatedAt: new Date().toISOString(),
+    },
+    applied,
+    skipped,
+  };
 }

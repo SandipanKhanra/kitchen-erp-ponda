@@ -26,7 +26,8 @@ import {
   Save,
   MessageCircle,
 } from 'lucide-react';
-import { MealType, Recipe, MenuPattern, Occasion } from '../../types/recipe';
+import { MealType, Recipe, MenuPattern, Occasion, PatternIntensity } from '../../types/recipe';
+import { PATTERN_INTENSITY_BADGE } from '../../config/constants';
 import { FifteenDayMenuPlan } from '../../types/menu';
 import { sanitizeNumericChange } from '../../utils/numberInput';
 import { generateAshramWeeklyRotation, generateFull15DayMenuFromStartDate, formatDateISO, addDaysISO } from '../../core/rotationEngine';
@@ -42,7 +43,16 @@ import {
   getPlanTimingStatus,
   validatePlanSchedule,
 } from '../../core/menuPlanUtils';
-import { RankedRecipeSuggestion, rankRecipesForSlot } from '../../core/stockMenuOptimizer';
+import {
+  GeneralMealSlotKey,
+  PatternScheduleTarget,
+  RankedPatternSuggestion,
+  RankedRecipeSuggestion,
+  isPatternCompatibleWithSlot,
+  rankPatternsForSlot,
+  rankRecipesForSlot,
+  schedulePatternsByRulesForDays,
+} from '../../core/stockMenuOptimizer';
 import { resolveCenterLocation } from '../../core/gaurabdaCalendarEngine';
 import { formatDateDDMMYYYY, formatUserRole } from '../../utils/formatters';
 import { useModalClose } from '../../hooks/useModalClose';
@@ -183,8 +193,21 @@ export const FifteenDayMenuPlanner: React.FC = () => {
   const [dishModalTab, setDishModalTab] = useState<'recipes' | 'patterns'>('recipes');
   const [dishSearch, setDishSearch] = useState('');
   const [dishOccasionFilter, setDishOccasionFilter] = useState<'all' | 'Ashram' | Occasion>('all');
+  const [patternIntensityFilter, setPatternIntensityFilter] = useState<'All' | PatternIntensity>('All');
   const [smartStockSort, setSmartStockSort] = useState<boolean>(true);
   const [isCopyDropdownOpen, setIsCopyDropdownOpen] = useState(false);
+
+  // Schedule Patterns by Category (Light / Medium / Heavy) Modal State
+  const [isPatternScheduleOpen, setIsPatternScheduleOpen] = useState(false);
+  useModalClose(isPatternScheduleOpen, () => setIsPatternScheduleOpen(false));
+  const [scheduleDays, setScheduleDays] = useState<number[]>([1]);
+  const [scheduleMealConfig, setScheduleMealConfig] = useState<
+    Record<GeneralMealSlotKey, { enabled: boolean; intensity: PatternIntensity }>
+  >({
+    breakfast: { enabled: false, intensity: 'Light' },
+    lunch: { enabled: true, intensity: 'Medium' },
+    dinner: { enabled: false, intensity: 'Light' },
+  });
 
   const activeDay = activeMenuPlan.days[selectedDay] || {
     dayNumber: selectedDay,
@@ -620,6 +643,102 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     menuPlans,
     smartStockSort,
   ]);
+
+  const rankedModalPatterns: RankedPatternSuggestion[] = useMemo(() => {
+    if (!addDishModalMeal || patterns.length === 0) return [];
+    const slotHeadcount =
+      activeDay[addDishModalMeal]?.headcount ||
+      (addDishModalMeal.startsWith('brahmacari') ? 20 : 100);
+
+    return rankPatternsForSlot({
+      patterns,
+      allRecipes: recipes,
+      activePlan: activeMenuPlan,
+      previousCyclePlan: previousCyclePlanForActive,
+      dayNumber: selectedDay,
+      slotKey: addDishModalMeal,
+      headcount: slotHeadcount,
+      stockItems,
+      allPlans: menuPlans,
+      intensityFilter: patternIntensityFilter,
+    });
+  }, [
+    addDishModalMeal,
+    patterns,
+    recipes,
+    activeMenuPlan,
+    previousCyclePlanForActive,
+    selectedDay,
+    activeDay,
+    stockItems,
+    menuPlans,
+    patternIntensityFilter,
+  ]);
+
+  const openPatternScheduleModal = () => {
+    if (patterns.length === 0) {
+      showToast('Create meal patterns in the Recipes & Patterns tab first.', 'warning');
+      return;
+    }
+    setScheduleDays([selectedDay]);
+    setIsPatternScheduleOpen(true);
+  };
+
+  const toggleScheduleDay = (dayNum: number) => {
+    setScheduleDays((prev) =>
+      prev.includes(dayNum) ? prev.filter((d) => d !== dayNum) : [...prev, dayNum].sort((a, b) => a - b)
+    );
+  };
+
+  const handleApplyPatternSchedule = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (scheduleDays.length === 0) {
+      showToast('Please select at least one day (1–15).', 'warning');
+      return;
+    }
+
+    const slotTargets: PatternScheduleTarget[] = (['breakfast', 'lunch', 'dinner'] as const)
+      .filter((k) => scheduleMealConfig[k].enabled)
+      .map((k) => ({ slotKey: k, intensity: scheduleMealConfig[k].intensity }));
+
+    if (slotTargets.length === 0) {
+      showToast('Please enable at least one meal (Breakfast, Lunch, or Dinner).', 'warning');
+      return;
+    }
+
+    const result = schedulePatternsByRulesForDays({
+      activePlan: activeMenuPlan,
+      dayNumbers: scheduleDays,
+      slotTargets,
+      patterns,
+      allRecipes: recipes,
+      stockItems,
+      allPlans: menuPlans,
+      previousCyclePlan: previousCyclePlanForActive,
+    });
+
+    if (result.applied.length === 0) {
+      const firstReason = result.skipped[0]?.reason || 'No matching rule-compliant pattern found.';
+      showToast(firstReason, 'warning');
+      return;
+    }
+
+    applyMenuDraft(result.updatedPlan);
+    setHasUnsavedChanges(true);
+    setIsPatternScheduleOpen(false);
+
+    if (result.skipped.length > 0) {
+      showToast(
+        `Applied ${result.applied.length} pattern(s) using stock & variety rules (${result.skipped.length} slot(s) skipped: ${result.skipped[0].reason}). Click "Update" to save.`,
+        'info'
+      );
+    } else {
+      showToast(
+        `Applied ${result.applied.length} pattern(s) across ${scheduleDays.length} day(s) based on stock & non-repetition rules! Click "Update" to save.`,
+        'success'
+      );
+    }
+  };
 
   const isPending = activeMenuPlan.status === 'pending_approval';
   const isApproved = activeMenuPlan.status === 'approved';
@@ -1214,6 +1333,17 @@ export const FifteenDayMenuPlanner: React.FC = () => {
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               <span>{activeDay.isEkadashi ? 'Ekadashi Active' : 'Mark Ekadashi'}</span>
+            </button>
+
+            {/* Schedule Patterns by Category (Light / Medium / Heavy) */}
+            <button
+              type="button"
+              onClick={openPatternScheduleModal}
+              className="flex items-center space-x-1.5 px-3 py-1.5 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-300 rounded-xl text-xs font-bold transition border border-purple-200 dark:border-purple-800 shadow-sm"
+              title="Auto-pick Light, Medium, or Heavy patterns for selected day(s) & meal(s) based on existing rules"
+            >
+              <Layers className="w-3.5 h-3.5 text-purple-500" />
+              <span>Schedule Patterns</span>
             </button>
 
             {/* Copy from Another Day Dropdown */}
@@ -1843,41 +1973,106 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                   No meal patterns configured yet. Create patterns in the Recipes & Patterns tab.
                 </div>
               ) : (
-                patterns.map((pat) => (
-                  <div
-                    key={pat.id}
-                    className="bg-slate-50 dark:bg-slate-800/80 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between"
-                  >
-                    <div className="min-w-0 flex-1 mr-3">
-                      <div className="font-extrabold text-slate-900 dark:text-white text-xs">
-                        {pat.name}
-                      </div>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {pat.description || `${pat.recipeIds.length} dishes included`}
-                      </p>
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        {pat.recipeIds.map((rId) => {
-                          const r = recipeMap.get(rId);
-                          return (
-                            <span
-                              key={rId}
-                              className="text-[9px] bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded"
-                            >
-                              {r?.name || 'Dish'}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => handleApplyPatternToMeal(addDishModalMeal, pat)}
-                      className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex-shrink-0"
-                    >
-                      Apply Pattern
-                    </button>
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap gap-1.5 text-xs pb-1">
+                    {(['All', 'Light', 'Medium', 'Heavy'] as const).map((level) => (
+                      <button
+                        key={level}
+                        type="button"
+                        onClick={() => setPatternIntensityFilter(level)}
+                        className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
+                          patternIntensityFilter === level
+                            ? 'bg-purple-600 text-white shadow-sm'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
+                        }`}
+                      >
+                        {level === 'All' ? 'All Categories' : level}
+                      </button>
+                    ))}
                   </div>
-                ))
+
+                  {rankedModalPatterns.length === 0 ? (
+                    <div className="py-10 text-center text-slate-400 text-xs">
+                      No {patternIntensityFilter} patterns found.
+                    </div>
+                  ) : (
+                    rankedModalPatterns.map(({ pattern: pat, intensity, isMealMatch, isEkadashiValid, worstVariety, stockScore }) => {
+                      const covPct = Math.round(stockScore.coverageRatio * 100);
+                      return (
+                        <div
+                          key={pat.id}
+                          className="bg-slate-50 dark:bg-slate-800/80 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0 flex-1 mr-2">
+                            <div className="flex items-center flex-wrap gap-1.5">
+                              <span className="font-extrabold text-slate-900 dark:text-white text-xs">
+                                {pat.name}
+                              </span>
+                              <span
+                                className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded border ${PATTERN_INTENSITY_BADGE[intensity]}`}
+                              >
+                                {intensity}
+                              </span>
+                              {!isMealMatch && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                                  {pat.mealType}
+                                </span>
+                              )}
+                              {stockScore.totalIngredients > 0 && (
+                                <span
+                                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                    stockScore.isFullyInStock
+                                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                                      : covPct >= 50
+                                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                                      : 'bg-slate-200/80 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {stockScore.isFullyInStock ? '100% In Stock' : `${covPct}% Stock`}
+                                </span>
+                              )}
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                  !isEkadashiValid
+                                    ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                                    : worstVariety.tone === 'fresh'
+                                    ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300'
+                                    : worstVariety.tone === 'ok'
+                                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
+                                    : worstVariety.tone === 'cooldown'
+                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                                    : 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                                }`}
+                              >
+                                {!isEkadashiValid ? '⚠️ Non-Ekadashi' : worstVariety.label}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {pat.recipeIds.map((rId) => {
+                                const r = recipeMap.get(rId);
+                                return (
+                                  <span
+                                    key={rId}
+                                    className="text-[9px] bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded"
+                                  >
+                                    {r?.name || 'Dish'}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <button
+                            onClick={() => handleApplyPatternToMeal(addDishModalMeal, pat)}
+                            className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex-shrink-0"
+                          >
+                            Apply Pattern
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               )}
             </div>
 
@@ -2118,6 +2313,196 @@ export const FifteenDayMenuPlanner: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Schedule Patterns by Category Modal */}
+      {isPatternScheduleOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 overflow-y-auto animate-fade-in"
+          onClick={() => setIsPatternScheduleOpen(false)}
+        >
+          <form
+            onSubmit={handleApplyPatternSchedule}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg p-5 sm:p-6 space-y-4 my-auto text-xs"
+          >
+            <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h2 className="font-black text-slate-900 dark:text-white text-base">
+                  Schedule Patterns by Category
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Auto-picks matching patterns using Ekadashi, non-repetition, and stock rules.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPatternScheduleOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Day Selection */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-700 dark:text-slate-200">
+                  1. Select Day(s) ({scheduleDays.length} selected)
+                </span>
+                <div className="flex items-center gap-1.5 text-[10px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setScheduleDays([selectedDay])}
+                    className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                  >
+                    Day {selectedDay} Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScheduleDays(Array.from({ length: 15 }, (_, i) => i + 1))}
+                    className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                  >
+                    All 15 Days
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScheduleDays([])}
+                    className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-rose-600"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-5 gap-1.5">
+                {Array.from({ length: 15 }, (_, i) => i + 1).map((d) => {
+                  const dayObj = activeMenuPlan.days?.[d];
+                  const isSel = scheduleDays.includes(d);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => toggleScheduleDay(d)}
+                      className={`py-1.5 rounded-xl font-bold border transition flex items-center justify-center gap-1 ${
+                        isSel
+                          ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
+                          : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-purple-300'
+                      }`}
+                    >
+                      <span>D{d}</span>
+                      {dayObj?.isEkadashi && (
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${isSel ? 'bg-amber-300' : 'bg-purple-500'}`}
+                          title="Ekadashi"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Meal & Category Configuration */}
+            <div className="space-y-2">
+              <span className="font-bold text-slate-700 dark:text-slate-200 block">
+                2. Choose Meal(s) &amp; Pattern Category
+              </span>
+              <div className="space-y-2">
+                {(
+                  [
+                    { key: 'breakfast', label: 'Breakfast' },
+                    { key: 'lunch', label: 'Lunch' },
+                    { key: 'dinner', label: 'Dinner' },
+                  ] as const
+                ).map(({ key, label }) => {
+                  const cfg = scheduleMealConfig[key];
+                  const matchCount = patterns.filter(
+                    (p) =>
+                      isPatternCompatibleWithSlot(p.mealType, key) &&
+                      (p.intensity || 'Medium') === cfg.intensity
+                  ).length;
+
+                  return (
+                    <div
+                      key={key}
+                      className={`p-2.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition ${
+                        cfg.enabled
+                          ? 'bg-purple-50/60 dark:bg-purple-950/30 border-purple-300 dark:border-purple-800'
+                          : 'bg-slate-50/80 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/70 opacity-75'
+                      }`}
+                    >
+                      <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800 dark:text-slate-100">
+                        <input
+                          type="checkbox"
+                          checked={cfg.enabled}
+                          onChange={(e) =>
+                            setScheduleMealConfig((prev) => ({
+                              ...prev,
+                              [key]: { ...prev[key], enabled: e.target.checked },
+                            }))
+                          }
+                          className="rounded text-purple-600 focus:ring-purple-500"
+                        />
+                        <span>{label}</span>
+                        {cfg.enabled && (
+                          <span
+                            className={`text-[10px] font-semibold ${
+                              matchCount > 0
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            ({matchCount} {cfg.intensity})
+                          </span>
+                        )}
+                      </label>
+
+                      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 w-full sm:w-48">
+                        {(['Light', 'Medium', 'Heavy'] as const).map((level) => (
+                          <button
+                            key={level}
+                            type="button"
+                            onClick={() =>
+                              setScheduleMealConfig((prev) => ({
+                                ...prev,
+                                [key]: { enabled: true, intensity: level },
+                              }))
+                            }
+                            className={`py-1 rounded-lg font-bold text-[11px] transition ${
+                              cfg.enabled && cfg.intensity === level
+                                ? 'bg-purple-600 text-white shadow-sm'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            {level}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsPatternScheduleOpen(false)}
+                className="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-md shadow-purple-600/20 flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Pick &amp; Apply by Rules</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
