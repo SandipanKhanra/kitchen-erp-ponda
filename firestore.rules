@@ -34,6 +34,13 @@ service cloud.firestore {
       );
     }
 
+    function isApprovedUser() {
+      return isSAdmin() || (
+        hasUserDoc() &&
+        getUserData().get('approvalStatus', 'approved') == 'approved'
+      );
+    }
+
     // ==========================================
     // 1. Centers Collection (Multi-Tenancy)
     // ==========================================
@@ -53,24 +60,24 @@ service cloud.firestore {
     // 2. Standardized Core Entities
     // ==========================================
     
-    // Recipes: authenticated kitchen users only
+    // Recipes: approved kitchen users only
     match /recipes/{recipeId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isApprovedUser();
     }
 
-    // Menus: authenticated kitchen users only
+    // Menus: approved kitchen users only
     match /menus/{menuId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isApprovedUser();
     }
 
-    // Ingredients & Stock: authenticated kitchen users only
+    // Ingredients & Stock: approved kitchen users only
     match /ingredients/{ingredientId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isApprovedUser();
     }
 
-    // Meal Patterns: authenticated kitchen users only
+    // Meal Patterns: approved kitchen users only
     match /patterns/{patternId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isApprovedUser();
     }
 
     // ==========================================
@@ -89,15 +96,18 @@ service cloud.firestore {
     // ==========================================
     match /users/{userId} {
       allow read: if isAuthenticated();
-      // Users can create their own profile (only as 'user' unless SAdmin)
+      // Users can create their own profile (only as 'user' with pending_approval unless SAdmin)
       allow create: if isAuthenticated() && request.auth.uid == userId && (
-        request.resource.data.role == 'user' || isSAdmin()
+        isSAdmin() ||
+        (request.resource.data.role == 'user' && request.resource.data.get('approvalStatus', 'pending_approval') == 'pending_approval')
       );
-      // Users can update their own non-role fields; only Admins/SAdmins can change roles
+      // Only SAdmin or an approved Admin of the same center can approve/reject/change roles; users can only update non-role, non-approval fields
       allow update: if isAuthenticated() && (
         isSAdmin() ||
-        (isAdmin() && request.resource.data.role != 'sadmin') ||
-        (request.auth.uid == userId && request.resource.data.role == resource.data.role)
+        (isAdmin() && isApprovedUser() && getUserData().centerId == resource.data.centerId && request.resource.data.role != 'sadmin') ||
+        (request.auth.uid == userId &&
+          request.resource.data.role == resource.data.role &&
+          request.resource.data.get('approvalStatus', null) == resource.data.get('approvalStatus', null))
       );
       // Only SAdmin can delete users
       allow delete: if isSAdmin();
@@ -107,7 +117,7 @@ service cloud.firestore {
     // 5. Global Vaishnava Calendar
     // ==========================================
     match /vaishnava_calendar/{occasionId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isApprovedUser();
     }
 
     // ==========================================

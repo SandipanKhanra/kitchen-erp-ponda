@@ -19,11 +19,13 @@ import {
   deleteDoc,
   collection,
   getDocs,
+  onSnapshot,
+  deleteField,
   query,
   where,
 } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from '../config/firebase';
-import { UserProfile, UserRole } from '../types/user';
+import { UserProfile, UserRole, UserApprovalStatus } from '../types/user';
 import { Center, CenterCreationRequest } from '../types/center';
 import { sessionService } from './sessionService';
 
@@ -71,6 +73,63 @@ export class AuthService {
     return null;
   }
 
+  private deduplicateUsers(list: UserProfile[]): UserProfile[] {
+    const byEmail = new Map<string, UserProfile>();
+    list.forEach((u) => {
+      const key = (u.emailLower || u.email || u.uid).trim().toLowerCase();
+      const existing = byEmail.get(key);
+      if (!existing || (u.updatedAt && existing.updatedAt && u.updatedAt > existing.updatedAt)) {
+        byEmail.set(key, u);
+      }
+    });
+    return Array.from(byEmail.values());
+  }
+
+  /**
+   * Fetch a single user profile from Firestore by uid
+   */
+  async getUserProfile(uid: string): Promise<UserProfile | null> {
+    if (!isFirebaseConfigured || !db || !uid) return null;
+    try {
+      const snap = await getDoc(doc(db, 'users', uid));
+      return snap.exists() ? (snap.data() as UserProfile) : null;
+    } catch (err) {
+      console.warn('[AuthService] getUserProfile notice:', err);
+      return null;
+    }
+  }
+
+  /**
+   * Subscribe in real time to the current user's profile doc
+   */
+  subscribeToUserProfile(uid: string, onUpdate: (profile: UserProfile) => void): () => void {
+    if (!isFirebaseConfigured || !db || !uid) return () => {};
+    return onSnapshot(
+      doc(db, 'users', uid),
+      (snap) => {
+        if (snap.exists()) {
+          onUpdate(snap.data() as UserProfile);
+        }
+      },
+      (err) => console.warn('[AuthService] subscribeToUserProfile notice:', err)
+    );
+  }
+
+  /**
+   * Subscribe in real time to all user profiles
+   */
+  subscribeToAllUsers(onUpdate: (users: UserProfile[]) => void): () => void {
+    if (!isFirebaseConfigured || !db) return () => {};
+    return onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as UserProfile);
+        onUpdate(this.deduplicateUsers(list));
+      },
+      (err) => console.warn('[AuthService] subscribeToAllUsers notice:', err)
+    );
+  }
+
   /**
    * Fetch all unique users from Firestore, deduplicated by emailLower
    */
@@ -78,16 +137,7 @@ export class AuthService {
     if (!isFirebaseConfigured || !db) return [];
     try {
       const snap = await getDocs(collection(db, 'users'));
-      const byEmail = new Map<string, UserProfile>();
-      snap.docs.forEach((d) => {
-        const u = d.data() as UserProfile;
-        const key = (u.emailLower || u.email || u.uid).trim().toLowerCase();
-        const existing = byEmail.get(key);
-        if (!existing || (u.updatedAt && existing.updatedAt && u.updatedAt > existing.updatedAt)) {
-          byEmail.set(key, u);
-        }
-      });
-      return Array.from(byEmail.values());
+      return this.deduplicateUsers(snap.docs.map((d) => d.data() as UserProfile));
     } catch (err) {
       console.warn('[AuthService] getAllUsers notice:', err);
       return [];
@@ -200,11 +250,12 @@ export class AuthService {
           emailVerified: false,
           registrationStatus: 'pending_verification',
           verificationExpiresAt,
+          approvalStatus: existingByEmail.approvalStatus ?? 'approved',
           updatedAt: now,
         };
         await setDoc(doc(db, 'users', user.uid), finalProfile, { merge: true });
       } else {
-        // 4. Create new User Profile document in Firestore (pending email verification)
+        // 4. Create new User Profile document in Firestore (pending email verification + center admin approval)
         finalProfile = {
           uid: user.uid,
           name: name.trim(),
@@ -219,6 +270,7 @@ export class AuthService {
           emailVerified: false,
           registrationStatus: 'pending_verification',
           verificationExpiresAt,
+          approvalStatus: role === 'user' ? 'pending_approval' : 'approved',
           createdAt: now,
           updatedAt: now,
         };
@@ -431,7 +483,7 @@ export class AuthService {
 
         profile = {
           uid: user.uid,
-          name: user.displayName || user.email?.split('@')[0] || 'Devotee',
+          name: user.displayName || '',
           email: user.email || '',
           emailLower: normalizedEmail,
           role,
@@ -441,9 +493,13 @@ export class AuthService {
           authProviders: ['google.com'],
           needsCenterSelection: requiresCenterPick,
           hasSeenTour: false,
+          approvalStatus: role === 'user' ? 'pending_approval' : 'approved',
           createdAt: now,
           updatedAt: now,
         };
+        if (!profile.name) {
+          profile.name = user.email?.split('@')[0] || 'Devotee';
+        }
 
         try {
           await setDoc(userDocRef, profile, { merge: true });
@@ -557,6 +613,35 @@ export class AuthService {
       );
     } catch (err) {
       console.warn('Failed to persist tour seen flag in Firestore:', err);
+    }
+  }
+
+  /**
+   * Persist user approval decision in Firestore
+   */
+  async updateUserApprovalInDb(
+    uid: string,
+    payload: {
+      approvalStatus: UserApprovalStatus;
+      approvedBy?: string;
+      approvedByName?: string;
+      approvedAt?: string;
+      rejectionReason?: string;
+    }
+  ): Promise<void> {
+    if (!isFirebaseConfigured || !db) return;
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        approvalStatus: payload.approvalStatus,
+        approvedBy: payload.approvedBy ?? deleteField(),
+        approvedByName: payload.approvedByName ?? deleteField(),
+        approvedAt: payload.approvedAt ?? deleteField(),
+        rejectionReason: payload.rejectionReason ?? deleteField(),
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.warn('Failed to update user approval status in Firestore:', err);
+      throw err;
     }
   }
 
@@ -693,6 +778,7 @@ export class AuthService {
             authProviders: isGoogleUser ? ['google.com'] : ['password'],
             needsCenterSelection: Boolean(isGoogleUser && role !== 'sadmin'),
             hasSeenTour: !isBrandNewAuth,
+            approvalStatus: isBrandNewAuth && role === 'user' ? 'pending_approval' : 'approved',
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           };

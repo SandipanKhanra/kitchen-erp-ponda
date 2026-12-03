@@ -1,20 +1,36 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { Building2, Search, BarChart3, Users } from 'lucide-react';
+import { Building2, Search, BarChart3, Users, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import { Pagination } from '../common/Pagination';
 import { formatUserRole } from '../../utils/formatters';
 import { CenterCostAnalytics } from './CenterCostAnalytics';
 import { useModalClose } from '../../hooks/useModalClose';
 
 export const AdminUserManagement: React.FC = () => {
-  const { currentCenter, centerUsers, currentUser, assignUserRole, raiseCenterRequest, isSAdmin } = useAuth();
+  const {
+    currentCenter,
+    centerUsers,
+    currentUser,
+    assignUserRole,
+    approveUserForCenter,
+    rejectUserForCenter,
+    raiseCenterRequest,
+    isSAdmin,
+  } = useAuth();
   const { showToast } = useToast();
 
   const [adminSubTab, setAdminSubTab] = useState<'analytics' | 'users'>('analytics');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
+
+  const [rejectTargetUid, setRejectTargetUid] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  useModalClose(Boolean(rejectTargetUid), () => {
+    setRejectTargetUid(null);
+    setRejectReason('');
+  });
 
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   useModalClose(isRequestModalOpen, () => setIsRequestModalOpen(false));
@@ -24,13 +40,31 @@ export const AdminUserManagement: React.FC = () => {
   const [state, setState] = useState('');
   const [country, setCountry] = useState('India');
 
-  const filteredUsers = centerUsers.filter(
-    (u) =>
-      !searchQuery.trim() ||
-      u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.role.toLowerCase().includes(searchQuery.toLowerCase())
+  const pendingApprovalUsers = centerUsers.filter(
+    (u) => u.approvalStatus === 'pending_approval'
   );
+
+  const statusOrder: Record<string, number> = {
+    pending_approval: 0,
+    rejected: 1,
+    approved: 2,
+  };
+
+  const filteredUsers = centerUsers
+    .filter(
+      (u) =>
+        !searchQuery.trim() ||
+        u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        u.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (u.approvalStatus || 'approved').toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    .sort((a, b) => {
+      const aRank = statusOrder[a.approvalStatus || 'approved'] ?? 2;
+      const bRank = statusOrder[b.approvalStatus || 'approved'] ?? 2;
+      if (aRank !== bRank) return aRank - bRank;
+      return (a.name || '').localeCompare(b.name || '');
+    });
 
   const paginatedUsers = filteredUsers.slice(
     (currentPage - 1) * pageSize,
@@ -95,6 +129,11 @@ export const AdminUserManagement: React.FC = () => {
             >
               <Users className="w-3.5 h-3.5 text-indigo-500" />
               <span>Devotees ({centerUsers.length})</span>
+              {pendingApprovalUsers.length > 0 && (
+                <span className="ml-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black animate-pulse">
+                  {pendingApprovalUsers.length}
+                </span>
+              )}
             </button>
           </div>
 
@@ -112,6 +151,31 @@ export const AdminUserManagement: React.FC = () => {
           )}
         </div>
       </div>
+
+      {pendingApprovalUsers.length > 0 && (
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <div className="flex items-center gap-2.5 text-amber-900 dark:text-amber-200">
+            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+            <span>
+              <strong>{pendingApprovalUsers.length}</strong> new devotee
+              {pendingApprovalUsers.length === 1 ? ' is' : 's are'} awaiting your approval for{' '}
+              <strong>{currentCenter.name}</strong> before they can create menu plans.
+            </span>
+          </div>
+          {adminSubTab !== 'users' && (
+            <button
+              type="button"
+              onClick={() => {
+                setAdminSubTab('users');
+                setCurrentPage(1);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold self-start sm:self-auto flex-shrink-0 transition"
+            >
+              Review &amp; Approve
+            </button>
+          )}
+        </div>
+      )}
 
       {adminSubTab === 'analytics' ? (
         <CenterCostAnalytics />
@@ -149,6 +213,8 @@ export const AdminUserManagement: React.FC = () => {
           ) : (
             paginatedUsers.map((u) => {
               const isSelf = u.uid === currentUser.uid;
+              const isPendingApproval = u.approvalStatus === 'pending_approval';
+              const isRejected = u.approvalStatus === 'rejected';
               return (
                 <div key={u.uid} className="p-4 space-y-2.5 text-xs">
                   <div className="flex items-start justify-between gap-2">
@@ -176,12 +242,46 @@ export const AdminUserManagement: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-[11px]">
-                      Isolated to {currentCenter.code}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                    {isPendingApproval ? (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-bold text-[10px]">
+                        Pending Approval
+                      </span>
+                    ) : isRejected ? (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold text-[10px]">
+                        Rejected
+                      </span>
+                    ) : (
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-[11px]">
+                        Approved &bull; {currentCenter.code}
+                      </span>
+                    )}
                     {u.role === 'sadmin' ? (
                       <span className="text-slate-400 font-bold text-xs">—</span>
+                    ) : isPendingApproval || isRejected ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => approveUserForCenter(u.uid)}
+                          className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold inline-flex items-center gap-1"
+                        >
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>Approve</span>
+                        </button>
+                        {isPendingApproval && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRejectTargetUid(u.uid);
+                              setRejectReason('');
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 font-bold inline-flex items-center gap-1"
+                          >
+                            <XCircle className="w-3 h-3" />
+                            <span>Reject</span>
+                          </button>
+                        )}
+                      </div>
                     ) : u.role === 'admin' ? (
                       <button
                         onClick={() => assignUserRole(u.uid, 'user')}
@@ -213,8 +313,8 @@ export const AdminUserManagement: React.FC = () => {
                 <th className="px-6 py-3.5">Devotee Name</th>
                 <th className="px-6 py-3.5">Email</th>
                 <th className="px-6 py-3.5">Role</th>
-                <th className="px-6 py-3.5">Center Status</th>
-                <th className="px-6 py-3.5 text-right">Assign Admin Role</th>
+                <th className="px-6 py-3.5">Access Status</th>
+                <th className="px-6 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
@@ -227,6 +327,8 @@ export const AdminUserManagement: React.FC = () => {
               ) : (
                 paginatedUsers.map((u) => {
                   const isSelf = u.uid === currentUser.uid;
+                  const isPendingApproval = u.approvalStatus === 'pending_approval';
+                  const isRejected = u.approvalStatus === 'rejected';
                   return (
                     <tr key={u.uid} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/30">
                       <td className="px-6 py-3.5 font-bold text-slate-900 dark:text-white flex items-center space-x-2">
@@ -251,14 +353,50 @@ export const AdminUserManagement: React.FC = () => {
                           {formatUserRole(u.role)}
                         </span>
                       </td>
-                      <td className="px-6 py-3.5 text-emerald-600 dark:text-emerald-400 font-semibold">
-                        Isolated to {currentCenter.code}
+                      <td className="px-6 py-3.5">
+                        {isPendingApproval ? (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-bold text-[10px]">
+                            Pending Approval
+                          </span>
+                        ) : isRejected ? (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold text-[10px]">
+                            Rejected
+                          </span>
+                        ) : (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                            Approved ({currentCenter.code})
+                          </span>
+                        )}
                       </td>
-                      <td className="px-6 py-3.5 text-right">
+                      <td className="px-6 py-3.5 text-right space-x-2">
                         {u.role === 'sadmin' ? (
                           <span className="text-slate-400 font-bold text-xs" title="Super Admin role cannot be modified">
                             —
                           </span>
+                        ) : isPendingApproval || isRejected ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => approveUserForCenter(u.uid)}
+                              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1 transition"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Approve</span>
+                            </button>
+                            {isPendingApproval && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRejectTargetUid(u.uid);
+                                  setRejectReason('');
+                                }}
+                                className="px-3 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 font-bold inline-flex items-center gap-1 transition"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                <span>Reject</span>
+                              </button>
+                            )}
+                          </>
                         ) : u.role === 'admin' ? (
                           <button
                             type="button"
@@ -299,6 +437,59 @@ export const AdminUserManagement: React.FC = () => {
           pageSizeOptions={[4, 6, 12]}
         />
       </div>
+      )}
+
+      {/* Modal: Reject User Access */}
+      {rejectTargetUid && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => {
+            setRejectTargetUid(null);
+            setRejectReason('');
+          }}
+        >
+          <div
+            className="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-black text-slate-900 dark:text-white">
+              Decline Devotee Access
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Provide an optional reason why this account cannot access {currentCenter.name}.
+            </p>
+            <input
+              type="text"
+              placeholder="e.g. Please confirm with your center coordinator"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              className="w-full p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:bg-slate-900 dark:text-white"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setRejectTargetUid(null);
+                  setRejectReason('');
+                }}
+                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await rejectUserForCenter(rejectTargetUid, rejectReason);
+                  setRejectTargetUid(null);
+                  setRejectReason('');
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold"
+              >
+                Decline Access
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal: Raise Center Addition Request (Feature c) */}

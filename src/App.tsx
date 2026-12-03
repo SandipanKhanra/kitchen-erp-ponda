@@ -54,6 +54,11 @@ const CenterSelectionView = lazy(() =>
     default: m.CenterSelectionView,
   }))
 );
+const PendingApprovalView = lazy(() =>
+  import('./components/auth/PendingApprovalView').then((m) => ({
+    default: m.PendingApprovalView,
+  }))
+);
 const AuditHistoryModal = lazy(() =>
   import('./components/audit/AuditHistoryModal').then((m) => ({
     default: m.AuditHistoryModal,
@@ -72,9 +77,10 @@ const GuidedTourModal = lazy(() =>
 import { AppLogo } from './components/common/AppLogo';
 
 function AppContent() {
-  const { firebaseUser, currentUser, isSAdmin, isAdmin, isAuthLoading, markTourSeen } = useAuth();
+  const { firebaseUser, currentUser, isSAdmin, isAdmin, isUserApproved, isAuthLoading, markTourSeen } = useAuth();
   const isAuthenticated = Boolean(firebaseUser);
   const needsCenterSelection = Boolean(firebaseUser && currentUser.needsCenterSelection && !isSAdmin);
+  const needsCenterApproval = Boolean(firebaseUser && currentUser.uid && !needsCenterSelection && !isUserApproved);
   const { isAuditModalOpen, auditModalCategory, closeAuditModal, isSyncing } = useKitchen();
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [tourTab, setTourTab] = useState<NavTab | null>(null);
@@ -86,11 +92,11 @@ function AppContent() {
     openAuth,
     switchAuthTab,
     closeAuth,
-  } = useAppNavigation(isAuthenticated, needsCenterSelection);
+  } = useAppNavigation(isAuthenticated, needsCenterSelection || needsCenterApproval);
 
   // Auto-launch Guided Tour ONLY once on the very first login after registration
   useEffect(() => {
-    if (!isAuthenticated || isAuthLoading || needsCenterSelection || !currentUser.uid) return;
+    if (!isAuthenticated || isAuthLoading || needsCenterSelection || needsCenterApproval || !currentUser.uid) return;
     if (currentUser.hasSeenTour !== false) return;
 
     const tourKey = `kitchen_tour_seen_${currentUser.uid}`;
@@ -103,7 +109,7 @@ function AppContent() {
     if (!alreadySeenLocally) {
       setIsTourOpen(true);
     }
-  }, [isAuthenticated, isAuthLoading, needsCenterSelection, currentUser.uid, currentUser.hasSeenTour]);
+  }, [isAuthenticated, isAuthLoading, needsCenterSelection, needsCenterApproval, currentUser.uid, currentUser.hasSeenTour]);
 
   const handleCloseTour = () => {
     setIsTourOpen(false);
@@ -118,7 +124,7 @@ function AppContent() {
 
   // Redirect away from role-restricted tabs if role doesn't match
   useEffect(() => {
-    if (!isAuthenticated || isAuthLoading || needsCenterSelection || !currentUser.uid) return;
+    if (!isAuthenticated || isAuthLoading || needsCenterSelection || needsCenterApproval || !currentUser.uid) return;
     if (activeTab === 'admin_users' && (isSAdmin || !isAdmin)) {
       navigateToTab(isSAdmin ? 'sadmin_dashboard' : 'menu_planner');
     } else if (activeTab === 'sadmin_dashboard' && !isSAdmin) {
@@ -172,6 +178,17 @@ function AppContent() {
       <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 flex items-center justify-center p-3 sm:p-4 transition-colors duration-200">
         <Suspense fallback={<LoadingScreen title="Ponda Kitchen ERP" subtitle="Loading centers..." />}>
           <CenterSelectionView />
+        </Suspense>
+      </div>
+    );
+  }
+
+  // If new user has not yet been approved by Center Admin: Block app access cleanly
+  if (needsCenterApproval) {
+    return (
+      <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 flex items-center justify-center p-3 sm:p-4 transition-colors duration-200">
+        <Suspense fallback={<LoadingScreen title="Ponda Kitchen ERP" subtitle="Checking approval status..." />}>
+          <PendingApprovalView />
         </Suspense>
       </div>
     );

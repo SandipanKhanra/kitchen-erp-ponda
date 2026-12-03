@@ -83,7 +83,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
       {
         id: 'recipes_patterns',
         badge: 'Step 2 • Recipes',
-        title: 'Recipes & Meal Patterns',
+        title: 'Menu Patterns',
         description:
           'Create Vaishnava recipes with Base Yield in per person, piece, litre, or kg, bundle them into Meal Patterns, and auto-convert batch yields to exact per-person portions.',
         tips: [

@@ -534,7 +534,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
   const handleAutoRotateAshram = () => {
     const ashramRecipes = recipes.filter((r) => r.type === 'Ashram' || r.isAshramSpecific);
     if (ashramRecipes.length === 0) {
-      showToast('No Ashram recipes found. Please add Ashram recipes in the Recipes & Patterns tab first.', 'warning');
+      showToast('No Ashram recipes found. Please add Ashram recipes in the Menu Patterns tab first.', 'warning');
       return;
     }
 
@@ -677,7 +677,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
 
   const openPatternScheduleModal = () => {
     if (patterns.length === 0) {
-      showToast('Create meal patterns in the Recipes & Patterns tab first.', 'warning');
+      showToast('Create meal patterns in the Menu Patterns tab first.', 'warning');
       return;
     }
     setScheduleDays([selectedDay]);
@@ -1970,7 +1970,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                 )
               ) : patterns.length === 0 ? (
                 <div className="py-12 text-center text-slate-400 text-xs">
-                  No meal patterns configured yet. Create patterns in the Recipes & Patterns tab.
+                  No meal patterns configured yet. Create patterns in the Menu Patterns tab.
                 </div>
               ) : (
                 <div className="space-y-2.5">

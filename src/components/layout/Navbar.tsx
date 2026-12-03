@@ -58,6 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     firebaseUser,
     currentCenter,
     availableCenters,
+    centerUsers,
     isSAdmin,
     isAdmin,
     switchCenter,
@@ -145,6 +146,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   const pendingMenuCount = (isAdmin || isSAdmin)
     ? menuPlans.filter((p) => p.status === 'pending_approval').length
     : 0;
+  const pendingUserApprovalCount = (isAdmin && !isSAdmin)
+    ? centerUsers.filter((u) => u.approvalStatus === 'pending_approval').length
+    : 0;
 
   const navItems = [
     {
@@ -155,11 +159,18 @@ export const Navbar: React.FC<NavbarProps> = ({
       visible: true,
       badge: pendingMenuCount > 0 ? pendingMenuCount : undefined,
     },
-    { id: 'recipes_patterns', label: 'Recipes & Patterns', shortLabel: 'Recipes', icon: Layers, visible: true },
+    { id: 'recipes_patterns', label: 'Menu Patterns', shortLabel: 'Patterns', icon: Layers, visible: true },
     { id: 'daywise_shopping', label: 'Day-wise & Shopping List', shortLabel: 'Shopping', icon: ShoppingBag, visible: true },
     { id: 'stock', label: 'Stock & Price Adjuster', shortLabel: 'Stock', icon: Package, visible: true },
     { id: 'vaishnava_calendar', label: 'Vaishnava Calendar', shortLabel: 'Calendar', icon: Calendar, visible: true },
-    { id: 'admin_users', label: 'Center User Admin', shortLabel: 'Admin', icon: UserCheck, visible: isAdmin && !isSAdmin },
+    {
+      id: 'admin_users',
+      label: 'Center User Admin',
+      shortLabel: 'Admin',
+      icon: UserCheck,
+      visible: isAdmin && !isSAdmin,
+      badge: pendingUserApprovalCount > 0 ? pendingUserApprovalCount : undefined,
+    },
     {
       id: 'sadmin_dashboard',
       label: 'SAdmin HQ',

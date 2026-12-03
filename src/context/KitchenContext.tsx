@@ -99,7 +99,7 @@ interface KitchenContextType {
 const KitchenContext = createContext<KitchenContextType | null>(null);
 
 export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { currentCenter, currentUser, isAdmin, isSAdmin, allUsers } = useAuth();
+  const { currentCenter, currentUser, isAdmin, isSAdmin, isUserApproved, allUsers } = useAuth();
 
   // Dark / Light Theme
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -192,7 +192,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Real-time center notifications + automatic PWA/OS push alert for newly arrived unread items
   useEffect(() => {
-    if (!currentCenter.id) return;
+    if (!currentCenter.id || !currentUser.uid || !isUserApproved || currentUser.needsCenterSelection) return;
     notifInitializedRef.current = false;
     seenNotifIdsRef.current = new Set();
 
@@ -215,18 +215,20 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
             n.targetUids.length === 0 || n.targetUids.includes(currentUser.uid);
           const isUnread = !n.readBy.includes(currentUser.uid);
           if (isTargeted && isUnread && n.createdByUid !== currentUser.uid) {
-            pushNotificationService.showNotification(
-              n.title,
-              n.message,
-              `/${n.actionTab === 'menu_planner' ? 'menu-planner' : n.actionTab}`
-            );
+            const path =
+              n.actionTab === 'menu_planner'
+                ? '/menu-planner'
+                : n.actionTab === 'admin_users'
+                ? '/center-admin'
+                : `/${n.actionTab}`;
+            pushNotificationService.showNotification(n.title, n.message, path);
           }
         });
       }
     );
 
     return () => unsub();
-  }, [currentCenter.id, currentUser.uid]);
+  }, [currentCenter.id, currentUser.uid, isUserApproved, currentUser.needsCenterSelection]);
 
   const userNotifications = useMemo(
     () =>
@@ -270,7 +272,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Load center-specific data from Firestore and local cache whenever center switches
   useEffect(() => {
-    if (!currentCenter.id) return;
+    if (!currentCenter.id || !currentUser.uid || !isUserApproved || currentUser.needsCenterSelection) return;
     let isMounted = true;
 
     const loadCenterData = async () => {
@@ -335,7 +337,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => {
       isMounted = false;
     };
-  }, [currentCenter.id]);
+  }, [currentCenter.id, currentUser.uid, isUserApproved, currentUser.needsCenterSelection]);
 
   const openAuditModal = (category?: AuditCategory) => {
     setAuditModalCategory(category);
@@ -654,6 +656,12 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     mode: 'autofill' | 'copy' | 'blank';
     sourcePlanId?: string;
   }): Promise<{ success: boolean; plan?: FifteenDayMenuPlan; error?: string }> => {
+    if (!isUserApproved) {
+      return {
+        success: false,
+        error: 'Your account must be approved by a Center Admin before creating menu plans.',
+      };
+    }
     const validation = validatePlanSchedule({
       startDate: params.startDate,
       plans: menuPlans,
@@ -783,6 +791,9 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     plan: FifteenDayMenuPlan,
     options?: { recordAudit?: boolean; auditSummary?: string }
   ) => {
+    if (!isUserApproved) {
+      throw new Error('Your account must be approved by a Center Admin before making menu plans.');
+    }
     if (options?.recordAudit) {
       const validation = validatePlanSchedule({
         startDate: plan.startDate,

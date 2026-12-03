@@ -14,6 +14,8 @@ export const SAdminDashboard: React.FC = () => {
     approveCenterRequest,
     rejectCenterRequest,
     assignUserRole,
+    approveUserForCenter,
+    rejectUserForCenter,
     toggleCenterStatus,
     deleteCenter,
   } = useAuth();
@@ -30,6 +32,15 @@ export const SAdminDashboard: React.FC = () => {
   const [usersPageSize, setUsersPageSize] = useState(8);
 
   const pendingRequests = centerRequests.filter((r) => r.status === 'pending_approval');
+  const pendingApprovalUsersCount = allUsers.filter(
+    (u) => u.approvalStatus === 'pending_approval'
+  ).length;
+
+  const userApprovalRank: Record<string, number> = {
+    pending_approval: 0,
+    rejected: 1,
+    approved: 2,
+  };
 
   // Filtered & Paginated Centers (allCenters for super admin management)
   const filteredCenters = allCenters.filter(
@@ -45,14 +56,22 @@ export const SAdminDashboard: React.FC = () => {
   );
 
   // Filtered & Paginated Users
-  const filteredUsers = allUsers.filter(
-    (u) =>
-      !searchQuery.trim() ||
-      u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.centerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.role.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredUsers = allUsers
+    .filter(
+      (u) =>
+        !searchQuery.trim() ||
+        u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        u.centerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        u.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (u.approvalStatus || 'approved').toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    .sort((a, b) => {
+      const aRank = userApprovalRank[a.approvalStatus || 'approved'] ?? 2;
+      const bRank = userApprovalRank[b.approvalStatus || 'approved'] ?? 2;
+      if (aRank !== bRank) return aRank - bRank;
+      return (a.name || '').localeCompare(b.name || '');
+    });
   const paginatedUsers = filteredUsers.slice(
     (usersPage - 1) * usersPageSize,
     usersPage * usersPageSize
@@ -132,6 +151,11 @@ export const SAdminDashboard: React.FC = () => {
             }`}
           >
             All Devotees ({allUsers.length})
+            {pendingApprovalUsersCount > 0 && (
+              <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black animate-pulse">
+                {pendingApprovalUsersCount}
+              </span>
+            )}
           </button>
         </div>
       </div>
@@ -411,10 +435,40 @@ export const SAdminDashboard: React.FC = () => {
                         {formatUserRole(u.role)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <span className="text-slate-500 dark:text-slate-400 truncate">{u.centerName}</span>
+                    <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-slate-500 dark:text-slate-400 truncate">{u.centerName}</span>
+                        {u.approvalStatus === 'pending_approval' ? (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-bold text-[10px] flex-shrink-0">
+                            Pending
+                          </span>
+                        ) : u.approvalStatus === 'rejected' ? (
+                          <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold text-[10px] flex-shrink-0">
+                            Rejected
+                          </span>
+                        ) : null}
+                      </div>
                       {u.role === 'sadmin' ? (
                         <span className="text-slate-400 font-bold">—</span>
+                      ) : u.approvalStatus === 'pending_approval' || u.approvalStatus === 'rejected' ? (
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => approveUserForCenter(u.uid)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold"
+                          >
+                            Approve
+                          </button>
+                          {u.approvalStatus === 'pending_approval' && (
+                            <button
+                              type="button"
+                              onClick={() => rejectUserForCenter(u.uid)}
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 font-bold"
+                            >
+                              Reject
+                            </button>
+                          )}
+                        </div>
                       ) : u.role === 'admin' ? (
                         <button
                           type="button"
@@ -464,23 +518,53 @@ export const SAdminDashboard: React.FC = () => {
                         <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">{u.email}</td>
                         <td className="px-6 py-3.5 text-slate-700 dark:text-slate-300 font-medium">{u.centerName}</td>
                         <td className="px-6 py-3.5">
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                              u.role === 'sadmin'
-                                ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
-                                : u.role === 'admin'
-                                ? 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300'
-                                : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            {formatUserRole(u.role)}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                                u.role === 'sadmin'
+                                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
+                                  : u.role === 'admin'
+                                  ? 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300'
+                                  : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              {formatUserRole(u.role)}
+                            </span>
+                            {u.approvalStatus === 'pending_approval' ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-bold text-[10px]">
+                                Pending
+                              </span>
+                            ) : u.approvalStatus === 'rejected' ? (
+                              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold text-[10px]">
+                                Rejected
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td className="px-6 py-3.5 text-right space-x-2">
                           {u.role === 'sadmin' ? (
                             <span className="text-slate-400 font-bold text-xs" title="Super Admin role cannot be modified">
                               —
                             </span>
+                          ) : u.approvalStatus === 'pending_approval' || u.approvalStatus === 'rejected' ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => approveUserForCenter(u.uid)}
+                                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition"
+                              >
+                                Approve
+                              </button>
+                              {u.approvalStatus === 'pending_approval' && (
+                                <button
+                                  type="button"
+                                  onClick={() => rejectUserForCenter(u.uid)}
+                                  className="px-3 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 font-bold transition"
+                                >
+                                  Reject
+                                </button>
+                              )}
+                            </>
                           ) : (
                             <>
                               {u.role !== 'admin' && (

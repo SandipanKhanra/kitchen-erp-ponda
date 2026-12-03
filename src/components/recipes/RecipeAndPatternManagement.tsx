@@ -348,7 +348,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Recipes & Menu Patterns
+            Menu Patterns
           </h1>
         </div>
 

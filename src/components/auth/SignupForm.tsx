@@ -98,7 +98,7 @@ export const SignupForm: React.FC<SignupFormProps> = ({ onSwitchToLogin, onSucce
         passcode: passcode.trim(),
       });
       showToast(
-        'Verification email sent! Please click the link in your inbox within 15 minutes to complete registration.',
+        'Verification email sent! Click the link within 15 minutes, then sign in so your Center Admin can approve your access.',
         'success'
       );
       setTimeout(() => {

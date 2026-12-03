@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { User as FirebaseUser } from 'firebase/auth';
-import { UserProfile } from '../types/user';
+import { UserProfile, isUserApprovedForCenter } from '../types/user';
 import { Center, CenterCreationRequest } from '../types/center';
 import { authService, SignUpParams } from '../services/authService';
 import { sessionService } from '../services/sessionService';
+import { notificationRepository } from '../services/repositories/NotificationRepository';
+import { SafeStorage } from '../utils/safeStorage';
 import { isFirebaseConfigured } from '../config/firebase';
 import { useToast } from './ToastContext';
 
@@ -41,6 +43,7 @@ interface AuthContextType {
   isSAdmin: boolean;
   isAdmin: boolean;
   isUser: boolean;
+  isUserApproved: boolean;
   isAuthLoading: boolean;
   isFirebaseConfigured: boolean;
   sessionMinutesLeft: number | null;
@@ -56,6 +59,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   completeCenterSelection: (centerId: string, centerName: string) => Promise<void>;
+  refreshCurrentUserProfile: () => Promise<UserProfile | null>;
   markTourSeen: () => Promise<void>;
   switchCenter: (centerId: string) => void;
   // Center Creation Request Workflow (Feature c)
@@ -67,6 +71,8 @@ interface AuthContextType {
   deleteCenter: (centerId: string) => Promise<void>;
   // User Management Workflow (Feature d & 1)
   assignUserRole: (uid: string, newRole: 'admin' | 'user') => Promise<void>;
+  approveUserForCenter: (uid: string) => Promise<void>;
+  rejectUserForCenter: (uid: string, reason?: string) => Promise<void>;
   removeUserFromCenter: (uid: string) => Promise<void>;
 }
 
@@ -151,26 +157,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  // Re-fetch users & center requests once Firebase user signs in (Firestore rules require auth)
+  // Subscribe to real-time updates for users & own profile once signed in
   useEffect(() => {
     if (!isFirebaseConfigured || !firebaseUser?.uid) return;
-    authService.getAllUsers().then((fetchedUsers) => {
-      if (fetchedUsers && fetchedUsers.length > 0) {
-        setUsers((prev) => {
-          const map = new Map<string, UserProfile>();
-          for (const u of [...prev, ...fetchedUsers]) {
-            const key = u.uid || (u.emailLower || u.email).trim().toLowerCase();
-            map.set(key, u);
-          }
-          return Array.from(map.values());
-        });
-      }
+
+    const unsubUsers = authService.subscribeToAllUsers((fetchedUsers) => {
+      setUsers((prev) => {
+        const map = new Map<string, UserProfile>();
+        for (const u of [...prev, ...fetchedUsers]) {
+          const key = (u.emailLower || u.email || u.uid).trim().toLowerCase();
+          map.set(key, u);
+        }
+        return Array.from(map.values());
+      });
     });
+
+    const unsubSelf = authService.subscribeToUserProfile(firebaseUser.uid, (freshProfile) => {
+      setCurrentUser(freshProfile);
+    });
+
     authService.getCenterRequests().then((fetchedRequests) => {
       if (fetchedRequests && fetchedRequests.length > 0) {
         setCenterRequests(fetchedRequests);
       }
     });
+
+    return () => {
+      unsubUsers();
+      unsubSelf();
+    };
   }, [firebaseUser?.uid]);
 
   // Sync current center when user or centers change
@@ -193,6 +208,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isSAdmin = currentUser.role === 'sadmin';
   const isAdmin = currentUser.role === 'admin';
   const isUser = currentUser.role === 'user';
+  const isUserApproved = useMemo(() => isUserApprovedForCenter(currentUser), [currentUser]);
+
+  const notifyCenterAdminsForNewUser = async (profile: UserProfile) => {
+    if (!profile.uid || !profile.centerId || profile.approvalStatus !== 'pending_approval') return;
+    const notifyKey = `notified_user_approval_${profile.uid}_${profile.centerId}`;
+    if (SafeStorage.getItem<boolean>(notifyKey, false)) return;
+
+    try {
+      const latestUsers = users.length > 0 ? users : await authService.getAllUsers();
+      const centerAdminUids = latestUsers
+        .filter(
+          (u) =>
+            u.centerId === profile.centerId &&
+            u.role === 'admin' &&
+            u.uid !== profile.uid &&
+            isUserApprovedForCenter(u)
+        )
+        .map((u) => u.uid);
+
+      if (centerAdminUids.length === 0) return;
+
+      await notificationRepository.createNotification(profile.centerId, {
+        centerId: profile.centerId,
+        title: 'New Devotee Awaiting Approval',
+        message: `${profile.name} (${profile.email}) registered for ${profile.centerName} and is awaiting your approval.`,
+        type: 'user_approval',
+        targetUids: centerAdminUids,
+        readBy: [profile.uid],
+        createdByUid: profile.uid,
+        createdByName: profile.name,
+        actionTab: 'admin_users',
+      });
+      SafeStorage.setItem(notifyKey, true);
+    } catch (err) {
+      console.warn('[AuthContext] Failed to notify center admins of new user:', err);
+    }
+  };
 
   // Real Firebase Auth Actions (do NOT toggle global isAuthLoading so forms don't unmount & lose error state)
   const login = async (email: string, password: string) => {
@@ -200,6 +252,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { firebaseUser: fbUser, profile } = await authService.signIn(email, password);
     setFirebaseUser(fbUser);
     setCurrentUser(profile);
+    if (profile.approvalStatus === 'pending_approval' && !profile.needsCenterSelection) {
+      notifyCenterAdminsForNewUser(profile);
+    }
   };
 
   const loginWithGoogle = async (centerId?: string, centerName?: string, mode: 'login' | 'signup' = 'login') => {
@@ -207,6 +262,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { firebaseUser: fbUser, profile } = await authService.signInWithGoogle(centerId, centerName, mode);
     setFirebaseUser(fbUser);
     setCurrentUser(profile);
+    if (profile.approvalStatus === 'pending_approval' && !profile.needsCenterSelection) {
+      notifyCenterAdminsForNewUser(profile);
+    }
   };
 
   const signUp = async (params: SignUpParams) => {
@@ -292,6 +350,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (chosenCenter) {
       setCurrentCenter(chosenCenter);
     }
+    if (nextUser.approvalStatus === 'pending_approval') {
+      notifyCenterAdminsForNewUser(nextUser);
+    }
+  };
+
+  const refreshCurrentUserProfile = async (): Promise<UserProfile | null> => {
+    if (!currentUser.uid) return null;
+    const fresh = await authService.getUserProfile(currentUser.uid);
+    if (fresh) {
+      setCurrentUser(fresh);
+      setUsers((prev) => {
+        const emailKey = (fresh.emailLower || fresh.email || fresh.uid).trim().toLowerCase();
+        const filtered = prev.filter(
+          (u) => u.uid !== fresh.uid && (u.emailLower || u.email || u.uid).trim().toLowerCase() !== emailKey
+        );
+        return [fresh, ...filtered];
+      });
+    }
+    return fresh;
   };
 
   const markTourSeen = async () => {
@@ -422,8 +499,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    if (!isSAdmin && targetUser.centerId !== currentCenter.id) {
+    if (!isSAdmin && (!isAdmin || targetUser.centerId !== currentCenter.id)) {
       showToast('Unauthorized: You can only manage users within your own center.', 'error');
+      return;
+    }
+
+    if (
+      newRole === 'admin' &&
+      (targetUser.approvalStatus === 'pending_approval' || targetUser.approvalStatus === 'rejected')
+    ) {
+      showToast('Please approve this devotee for your center before promoting them to Admin.', 'warning');
       return;
     }
 
@@ -435,6 +520,82 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       `Updated ${targetUser.name}'s role to ${newRole === 'admin' ? 'Admin' : 'Devotee'}.`,
       'success'
     );
+  };
+
+  const approveUserForCenter = async (uid: string) => {
+    const targetUser = users.find((u) => u.uid === uid);
+    if (!targetUser) return;
+
+    if (!isSAdmin && (!isAdmin || targetUser.centerId !== currentCenter.id)) {
+      showToast('Unauthorized: Only the Admin of that center can approve this devotee.', 'error');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const approverName = `${currentUser.name} (${isSAdmin ? 'Super Admin' : 'Admin'})`;
+
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.uid === uid
+          ? {
+              ...u,
+              approvalStatus: 'approved',
+              approvedBy: currentUser.uid,
+              approvedByName: approverName,
+              approvedAt: now,
+              rejectionReason: undefined,
+              updatedAt: now,
+            }
+          : u
+      )
+    );
+
+    await authService.updateUserApprovalInDb(uid, {
+      approvalStatus: 'approved',
+      approvedBy: currentUser.uid,
+      approvedByName: approverName,
+      approvedAt: now,
+    });
+
+    showToast(`Approved ${targetUser.name} for ${targetUser.centerName}! They can now plan menus.`, 'success');
+  };
+
+  const rejectUserForCenter = async (uid: string, reason = 'Not approved by Center Admin') => {
+    const targetUser = users.find((u) => u.uid === uid);
+    if (!targetUser) return;
+
+    if (targetUser.role === 'sadmin' || targetUser.uid === currentUser.uid) {
+      showToast('Cannot reject this account.', 'error');
+      return;
+    }
+
+    if (!isSAdmin && (!isAdmin || targetUser.centerId !== currentCenter.id)) {
+      showToast('Unauthorized: Only the Admin of that center can reject this devotee.', 'error');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const cleanReason = reason.trim() || 'Not approved by Center Admin';
+
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.uid === uid
+          ? {
+              ...u,
+              approvalStatus: 'rejected',
+              rejectionReason: cleanReason,
+              updatedAt: now,
+            }
+          : u
+      )
+    );
+
+    await authService.updateUserApprovalInDb(uid, {
+      approvalStatus: 'rejected',
+      rejectionReason: cleanReason,
+    });
+
+    showToast(`Marked ${targetUser.name}'s access request as rejected.`, 'info');
   };
 
   const removeUserFromCenter = async (uid: string) => {
@@ -464,6 +625,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isSAdmin,
       isAdmin,
       isUser,
+      isUserApproved,
       isAuthLoading,
       isFirebaseConfigured,
       sessionMinutesLeft,
@@ -478,6 +640,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       logout,
       resetPassword,
       completeCenterSelection,
+      refreshCurrentUserProfile,
       markTourSeen,
       switchCenter,
       raiseCenterRequest,
@@ -486,6 +649,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       toggleCenterStatus,
       deleteCenter,
       assignUserRole,
+      approveUserForCenter,
+      rejectUserForCenter,
       removeUserFromCenter,
     }),
     [
@@ -500,6 +665,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isSAdmin,
       isAdmin,
       isUser,
+      isUserApproved,
       isAuthLoading,
       sessionMinutesLeft,
       sessionExpiredNotice,
