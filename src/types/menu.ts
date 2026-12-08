@@ -9,6 +9,13 @@ export interface DayMealSlot {
   headcount: number;         // Person count for this meal
 }
 
+export interface MealDeductionRecord {
+  deducted: boolean;
+  deductedAt?: string;
+  deductedBy?: string;
+  deductedItems?: Array<{ ingredientId: string; quantity: number; cost: number }>;
+}
+
 export interface DayMenuSchedule {
   dayNumber: number;         // 1 to 15
   date: string;              // YYYY-MM-DD
@@ -25,6 +32,7 @@ export interface DayMenuSchedule {
   stockDeductedAt?: string;
   stockDeductedBy?: string;
   deductedItems?: Array<{ ingredientId: string; quantity: number; cost: number }>;
+  mealStockDeductions?: Partial<Record<MealSlotKey, MealDeductionRecord>>;
 }
 
 export interface FifteenDayMenuPlan {

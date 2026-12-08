@@ -1,5 +1,6 @@
 import { IngredientStockItem } from './stock';
 import { Recipe, MenuPattern } from './recipe';
+import { Program } from './program';
 import { FifteenDayMenuPlan } from './menu';
 import { AuditLogEntry } from './audit';
 import { Center } from './center';
@@ -23,6 +24,13 @@ export interface IRecipeRepository {
 export interface IPatternRepository {
   fetchCenterPatterns(centerId: string): Promise<MenuPattern[]>;
   saveCenterPattern(centerId: string, pattern: MenuPattern): Promise<void>;
+  deleteCenterPattern(centerId: string, patternId: string): Promise<void>;
+}
+
+export interface IProgramRepository {
+  fetchCenterPrograms(centerId: string): Promise<Program[]>;
+  saveCenterProgram(centerId: string, program: Program): Promise<void>;
+  deleteCenterProgram(centerId: string, programId: string): Promise<void>;
 }
 
 export interface IMenuRepository {
@@ -41,6 +49,7 @@ export interface IKitchenDbService
   extends IStockRepository,
     IRecipeRepository,
     IPatternRepository,
+    IProgramRepository,
     IMenuRepository,
     IAuditRepository {
   syncAllEntitiesToFirestore(

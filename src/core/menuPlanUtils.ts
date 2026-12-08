@@ -2,6 +2,8 @@ import { FifteenDayMenuPlan, DayMenuSchedule } from '../types/menu';
 import { Recipe } from '../types/recipe';
 import { IngredientStockItem } from '../types/stock';
 import { CenterLocation } from '../types/vaishnavaCalendar';
+import { Program } from '../types/program';
+import { DEFAULT_MEAL_HEADCOUNTS } from '../config/constants';
 import {
   ConsolidatedShoppingItem,
   DayRequirement,
@@ -351,6 +353,7 @@ export function buildNewMenuPlan(params: {
   sourcePlan?: FifteenDayMenuPlan;
   stockItems?: IngredientStockItem[];
   existingPlans?: FifteenDayMenuPlan[];
+  programs?: Program[];
 }): FifteenDayMenuPlan {
   const startDate = addDaysISO(params.startDate, 0);
   const endDate = addDaysISO(startDate, 14);
@@ -374,26 +377,26 @@ export function buildNewMenuPlan(params: {
       isFasting,
       occasionTitle: occasion?.name,
       breakfast: srcDay
-        ? { recipeIds: [...(srcDay.breakfast?.recipeIds || [])], headcount: srcDay.breakfast?.headcount ?? 100 }
-        : { recipeIds: [], headcount: 100 },
+        ? { recipeIds: [...(srcDay.breakfast?.recipeIds || [])], headcount: srcDay.breakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.breakfast }
+        : { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.breakfast },
       lunch: srcDay
-        ? { recipeIds: [...(srcDay.lunch?.recipeIds || [])], headcount: srcDay.lunch?.headcount ?? 150 }
-        : { recipeIds: [], headcount: 150 },
+        ? { recipeIds: [...(srcDay.lunch?.recipeIds || [])], headcount: srcDay.lunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.lunch }
+        : { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.lunch },
       dinner: srcDay
-        ? { recipeIds: [...(srcDay.dinner?.recipeIds || [])], headcount: srcDay.dinner?.headcount ?? 110 }
-        : { recipeIds: [], headcount: 110 },
+        ? { recipeIds: [...(srcDay.dinner?.recipeIds || [])], headcount: srcDay.dinner?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.dinner }
+        : { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.dinner },
       brahmacariBreakfast: srcDay?.brahmacariBreakfast
         ? {
             recipeIds: [...(srcDay.brahmacariBreakfast.recipeIds || [])],
-            headcount: srcDay.brahmacariBreakfast.headcount ?? 20,
+            headcount: srcDay.brahmacariBreakfast.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast,
           }
-        : { recipeIds: [], headcount: 20 },
+        : { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast },
       brahmacariLunch: srcDay?.brahmacariLunch
         ? {
             recipeIds: [...(srcDay.brahmacariLunch.recipeIds || [])],
-            headcount: srcDay.brahmacariLunch.headcount ?? 20,
+            headcount: srcDay.brahmacariLunch.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch,
           }
-        : { recipeIds: [], headcount: 20 },
+        : { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch },
     };
   }
 
@@ -423,6 +426,7 @@ export function buildNewMenuPlan(params: {
         stockItems: params.stockItems,
         allPlans: params.existingPlans,
         previousCyclePlan,
+        programs: params.programs,
       }
     );
     return {
@@ -449,7 +453,8 @@ export function buildNewMenuPlan(params: {
 export function calculateMultiPlanRequirements(
   plans: FifteenDayMenuPlan[],
   recipeMap: Map<string, Recipe>,
-  stockMap: Map<string, IngredientStockItem>
+  stockMap: Map<string, IngredientStockItem>,
+  programs: Program[] = []
 ): PeriodRequirementSummary {
   const ordered = sortMenuPlansChronologically(plans);
   if (ordered.length === 0) {
@@ -467,7 +472,7 @@ export function calculateMultiPlanRequirements(
   }
 
   if (ordered.length === 1) {
-    return calculateDayWiseAndShoppingRequirements(ordered[0], recipeMap, stockMap);
+    return calculateDayWiseAndShoppingRequirements(ordered[0], recipeMap, stockMap, programs);
   }
 
   const dailyRequirements: DayRequirement[] = [];
@@ -475,7 +480,7 @@ export function calculateMultiPlanRequirements(
   let totalMenuCost = 0;
 
   ordered.forEach((plan) => {
-    const summary = calculateDayWiseAndShoppingRequirements(plan, recipeMap, stockMap);
+    const summary = calculateDayWiseAndShoppingRequirements(plan, recipeMap, stockMap, programs);
     totalMenuCost += summary.totalMenuCost;
     summary.dailyRequirements.forEach((dr) => {
       dailyRequirements.push(dr);

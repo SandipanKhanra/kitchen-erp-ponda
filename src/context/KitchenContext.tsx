@@ -2,7 +2,8 @@ import React, { createContext, useContext, useState, useMemo, useEffect, useRef 
 import { useAuth } from './AuthContext';
 import { IngredientStockItem, StockAdjustmentEntry } from '../types/stock';
 import { Recipe, MenuPattern, CalculatedRecipeCost } from '../types/recipe';
-import { FifteenDayMenuPlan } from '../types/menu';
+import { Program } from '../types/program';
+import { FifteenDayMenuPlan, MealSlotKey } from '../types/menu';
 import { PeriodRequirementSummary } from '../types/requisition';
 import { AuditLogEntry, AuditCategory } from '../types/audit';
 import { AppNotification } from '../types/notification';
@@ -47,10 +48,14 @@ interface KitchenContextType {
   recipeMap: Map<string, Recipe>;
   saveRecipe: (recipe: Recipe) => Promise<void>;
   deleteRecipe: (id: string) => Promise<void>;
-  // Patterns (Admin only)
+  // Patterns (User / Admin / SAdmin)
   patterns: MenuPattern[];
   savePattern: (pattern: MenuPattern) => Promise<void>;
   deletePattern: (id: string) => Promise<void>;
+  // Weekly Dinner Programs (User / Admin / SAdmin)
+  programs: Program[];
+  saveProgram: (program: Program) => Promise<void>;
+  deleteProgram: (id: string) => Promise<void>;
   // 15-Day Menu Plans (Multi-Plan Advance Scheduling) & Maker-Checker Workflow
   menuPlans: FifteenDayMenuPlan[];
   activeMenuPlan: FifteenDayMenuPlan;
@@ -72,8 +77,19 @@ interface KitchenContextType {
   canApprovePlan: (plan: FifteenDayMenuPlan) => boolean;
   canApproveActiveMenu: boolean;
   repetitionCheck: { isValid: boolean; violations: RepetitionViolation[] };
-  // Requisition Summary & Daily Stock Deduction
+  // Requisition Summary & Meal/Daily Stock Deduction
   requisitionSummary: PeriodRequirementSummary;
+  confirmMealStockUsage: (
+    dayNumber: number,
+    mealKey: MealSlotKey,
+    items: Array<{ ingredientId: string; actualQty: number }>,
+    planId?: string
+  ) => Promise<void>;
+  revertMealStockUsage: (
+    dayNumber: number,
+    mealKey: MealSlotKey,
+    planId?: string
+  ) => Promise<void>;
   confirmDayStockUsage: (
     dayNumber: number,
     items: Array<{ ingredientId: string; actualQty: number }>,
@@ -159,6 +175,9 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Center-scoped Patterns
   const [patterns, setPatterns] = useState<MenuPattern[]>([]);
+
+  // Center-scoped Weekly Dinner Programs
+  const [programs, setPrograms] = useState<Program[]>([]);
 
   // Multi-Plan 15-Day Menu Schedule with Maker-Checker
   const [menuPlans, setMenuPlans] = useState<FifteenDayMenuPlan[]>(() => [
@@ -278,11 +297,12 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const loadCenterData = async () => {
       setIsSyncing(true);
       try {
-        const [centerStock, centerRecipes, centerPatterns, centerPlans, centerLogs] =
+        const [centerStock, centerRecipes, centerPatterns, centerPrograms, centerPlans, centerLogs] =
           await Promise.all([
             kitchenDbService.fetchCenterStock(currentCenter.id),
             kitchenDbService.fetchCenterRecipes(currentCenter.id),
             kitchenDbService.fetchCenterPatterns(currentCenter.id),
+            kitchenDbService.fetchCenterPrograms(currentCenter.id),
             kitchenDbService.fetchCenterMenuPlans(currentCenter.id),
             kitchenDbService.fetchCenterAuditLogs(currentCenter.id),
           ]);
@@ -309,6 +329,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
           setStockItems(centerStock);
           setRecipes(centerRecipes);
           setPatterns(centerPatterns);
+          setPrograms(centerPrograms);
           setMenuPlans(sanitizedPlans);
           setSelectedPlanId((prevId) => {
             if (prevId && sanitizedPlans.some((p) => p.id === prevId)) return prevId;
@@ -601,6 +622,27 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const existing = recipes.find((r) => r.id === id);
     setRecipes((prev) => prev.filter((r) => r.id !== id));
 
+    // Also unlink deleted menu from any patterns containing it
+    const affectedPatterns = patterns.filter((p) => p.recipeIds.includes(id));
+    if (affectedPatterns.length > 0) {
+      setPatterns((prev) =>
+        prev.map((p) =>
+          p.recipeIds.includes(id)
+            ? { ...p, recipeIds: p.recipeIds.filter((rId) => rId !== id), updatedAt: new Date().toISOString() }
+            : p
+        )
+      );
+      await Promise.all(
+        affectedPatterns.map((p) =>
+          kitchenDbService.saveCenterPattern(currentCenter.id, {
+            ...p,
+            recipeIds: p.recipeIds.filter((rId) => rId !== id),
+            updatedAt: new Date().toISOString(),
+          })
+        )
+      );
+    }
+
     // Delete in Firestore
     await kitchenDbService.deleteCenterRecipe(currentCenter.id, id);
 
@@ -616,7 +658,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
         performedByName: currentUser.name,
         performedByRole: currentUser.role,
         details: {
-          summary: `Deleted recipe "${existing.name}" from ${currentCenter.name}`,
+          summary: `Deleted menu "${existing.name}" from ${currentCenter.name}`,
           previousValue: existing,
         },
       });
@@ -646,7 +688,95 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const deletePattern = async (id: string) => {
+    const existing = patterns.find((p) => p.id === id);
     setPatterns((prev) => prev.filter((p) => p.id !== id));
+    await kitchenDbService.deleteCenterPattern(currentCenter.id, id);
+
+    if (existing) {
+      const log = await kitchenDbService.logAuditAction({
+        centerId: currentCenter.id,
+        centerName: currentCenter.name,
+        category: 'recipe',
+        actionType: 'PATTERN_DELETE',
+        entityId: id,
+        entityName: existing.name,
+        performedByUid: currentUser.uid,
+        performedByName: currentUser.name,
+        performedByRole: currentUser.role,
+        details: {
+          summary: `Deleted pattern "${existing.name}" from ${currentCenter.name}`,
+          previousValue: existing,
+        },
+      });
+      setAuditLogs((prev) => [log, ...prev]);
+    }
+  };
+
+  // Weekly Dinner Program Operations
+  const saveProgram = async (program: Program) => {
+    const isNew = !programs.some((p) => p.id === program.id);
+    const programWithCenter: Program = {
+      ...program,
+      centerId: currentCenter.id,
+      mealSlot: program.mealSlot || 'dinner',
+      updatedAt: new Date().toISOString(),
+    };
+
+    setPrograms((prev) => {
+      const idx = prev.findIndex((p) => p.id === program.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = programWithCenter;
+        return copy;
+      }
+      return [programWithCenter, ...prev];
+    });
+
+    await kitchenDbService.saveCenterProgram(currentCenter.id, programWithCenter);
+
+    const slotTitle =
+      programWithCenter.mealSlot.charAt(0).toUpperCase() + programWithCenter.mealSlot.slice(1);
+    const log = await kitchenDbService.logAuditAction({
+      centerId: currentCenter.id,
+      centerName: currentCenter.name,
+      category: 'menu_planner',
+      actionType: isNew ? 'PROGRAM_CREATE' : 'PROGRAM_UPDATE',
+      entityId: programWithCenter.id,
+      entityName: programWithCenter.name,
+      performedByUid: currentUser.uid,
+      performedByName: currentUser.name,
+      performedByRole: currentUser.role,
+      details: {
+        summary: `${isNew ? 'Added' : 'Updated'} ${programWithCenter.category} ${slotTitle} Program "${programWithCenter.name}" (${programWithCenter.count} count, coordinator: ${programWithCenter.coordinatorName} ${programWithCenter.coordinatorNumber})`,
+        newValue: programWithCenter,
+      },
+    });
+    setAuditLogs((prev) => [log, ...prev]);
+  };
+
+  const deleteProgram = async (id: string) => {
+    const existing = programs.find((p) => p.id === id);
+    setPrograms((prev) => prev.filter((p) => p.id !== id));
+    await kitchenDbService.deleteCenterProgram(currentCenter.id, id);
+
+    if (existing) {
+      const log = await kitchenDbService.logAuditAction({
+        centerId: currentCenter.id,
+        centerName: currentCenter.name,
+        category: 'menu_planner',
+        actionType: 'PROGRAM_DELETE',
+        entityId: id,
+        entityName: existing.name,
+        performedByUid: currentUser.uid,
+        performedByName: currentUser.name,
+        performedByRole: currentUser.role,
+        details: {
+          summary: `Deleted program "${existing.name}" from ${currentCenter.name}`,
+          previousValue: existing,
+        },
+      });
+      setAuditLogs((prev) => [log, ...prev]);
+    }
   };
 
   // Create a new advance 15-Day Menu Plan (up to 6 active/upcoming plans / 3 months ahead, zero overlap)
@@ -690,6 +820,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
       sourcePlan,
       stockItems,
       existingPlans: menuPlans,
+      programs,
     });
 
     const finalizedPlan: FifteenDayMenuPlan = isCreatedBySAdmin
@@ -735,7 +866,11 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return { success: false, error: 'Menu plan not found.' };
     }
 
-    const hasStockDeduction = Object.values(target.days || {}).some((d) => Boolean(d?.stockDeducted));
+    const hasStockDeduction = Object.values(target.days || {}).some(
+      (d) =>
+        Boolean(d?.stockDeducted) ||
+        Object.values(d?.mealStockDeductions || {}).some((m) => Boolean(m?.deducted))
+    );
     if (hasStockDeduction) {
       return {
         success: false,
@@ -1051,15 +1186,17 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setIsSyncing(true);
     try {
       await kitchenDbService.syncAllEntitiesToFirestore(currentCenter.id, currentCenter);
-      const [centerStock, centerRecipes, centerPatterns, centerPlans] = await Promise.all([
+      const [centerStock, centerRecipes, centerPatterns, centerPrograms, centerPlans] = await Promise.all([
         kitchenDbService.fetchCenterStock(currentCenter.id),
         kitchenDbService.fetchCenterRecipes(currentCenter.id),
         kitchenDbService.fetchCenterPatterns(currentCenter.id),
+        kitchenDbService.fetchCenterPrograms(currentCenter.id),
         kitchenDbService.fetchCenterMenuPlans(currentCenter.id),
       ]);
       setStockItems(centerStock);
       setRecipes(centerRecipes);
       setPatterns(centerPatterns);
+      setPrograms(centerPrograms);
       setMenuPlans(sortMenuPlansChronologically(centerPlans));
     } catch (err) {
       console.warn('Manual sync with Firestore error:', err);
@@ -1070,9 +1207,167 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Requisition & Day-wise calculations
   const requisitionSummary = useMemo(
-    () => calculateDayWiseAndShoppingRequirements(activeMenuPlan, recipeMap, stockMap),
-    [activeMenuPlan, recipeMap, stockMap]
+    () => calculateDayWiseAndShoppingRequirements(activeMenuPlan, recipeMap, stockMap, programs),
+    [activeMenuPlan, recipeMap, stockMap, programs]
   );
+
+  const MEAL_LABELS: Record<MealSlotKey, string> = {
+    breakfast: 'General Breakfast',
+    brahmacariBreakfast: 'Ashram Breakfast',
+    lunch: 'General Lunch',
+    brahmacariLunch: 'Ashram Lunch',
+    dinner: 'Dinner',
+  };
+
+  const confirmMealStockUsage = async (
+    dayNumber: number,
+    mealKey: MealSlotKey,
+    items: Array<{ ingredientId: string; actualQty: number }>,
+    planId?: string
+  ) => {
+    const targetPlan = menuPlans.find((p) => p.id === (planId || activeMenuPlan.id)) || activeMenuPlan;
+    const targetDay = targetPlan.days[dayNumber];
+    if (!targetDay) return;
+    if (targetDay.stockDeducted || targetDay.mealStockDeductions?.[mealKey]?.deducted) return;
+
+    const now = new Date().toISOString();
+    const deductedItems: Array<{ ingredientId: string; quantity: number; cost: number }> = [];
+    let totalConsumedCost = 0;
+
+    const updatedStockMap = new Map(stockItems.map((s) => [s.id, s]));
+
+    for (const entry of items) {
+      if (entry.actualQty <= 0) continue;
+      const current = updatedStockMap.get(entry.ingredientId);
+      if (!current) continue;
+
+      const updated = deductStock(current, entry.actualQty);
+      updatedStockMap.set(current.id, updated);
+      const itemCost = Math.round(entry.actualQty * current.price * 100) / 100;
+      totalConsumedCost += itemCost;
+      deductedItems.push({
+        ingredientId: current.id,
+        quantity: entry.actualQty,
+        cost: itemCost,
+      });
+      await kitchenDbService.saveCenterStockItem(currentCenter.id, updated);
+    }
+
+    setStockItems(Array.from(updatedStockMap.values()));
+
+    const updatedPlan: FifteenDayMenuPlan = {
+      ...targetPlan,
+      days: {
+        ...targetPlan.days,
+        [dayNumber]: {
+          ...targetDay,
+          mealStockDeductions: {
+            ...(targetDay.mealStockDeductions || {}),
+            [mealKey]: {
+              deducted: true,
+              deductedAt: now,
+              deductedBy: currentUser.name,
+              deductedItems,
+            },
+          },
+        },
+      },
+      updatedAt: now,
+    };
+
+    setMenuPlans((prev) =>
+      sortMenuPlansChronologically(prev.map((p) => (p.id === updatedPlan.id ? updatedPlan : p)))
+    );
+    await kitchenDbService.saveCenterMenuPlan(currentCenter.id, updatedPlan);
+
+    const mealLabel = MEAL_LABELS[mealKey] || mealKey;
+    const log = await kitchenDbService.logAuditAction({
+      centerId: currentCenter.id,
+      centerName: currentCenter.name,
+      category: 'stock',
+      actionType: 'STOCK_USAGE',
+      entityId: targetPlan.id,
+      entityName: `Day ${dayNumber} • ${mealLabel} (${targetDay.date})`,
+      performedByUid: currentUser.uid,
+      performedByName: currentUser.name,
+      performedByRole: currentUser.role,
+      details: {
+        dayNumber,
+        mealType: mealLabel,
+        totalCost: Math.round(totalConsumedCost * 100) / 100,
+        summary: `Confirmed ${mealLabel} usage for Day ${dayNumber} (${targetDay.date}) in "${targetPlan.title}": deducted ${deductedItems.length} ingredient(s), total value ₹${totalConsumedCost.toFixed(2)}`,
+      },
+    });
+    setAuditLogs((prev) => [log, ...prev]);
+  };
+
+  const revertMealStockUsage = async (
+    dayNumber: number,
+    mealKey: MealSlotKey,
+    planId?: string
+  ) => {
+    const targetPlan = menuPlans.find((p) => p.id === (planId || activeMenuPlan.id)) || activeMenuPlan;
+    const targetDay = targetPlan.days[dayNumber];
+    const mealRec = targetDay?.mealStockDeductions?.[mealKey];
+    if (!targetDay || !mealRec?.deducted) return;
+
+    const now = new Date().toISOString();
+    const toRestore = mealRec.deductedItems || [];
+    const updatedStockMap = new Map(stockItems.map((s) => [s.id, s]));
+
+    for (const entry of toRestore) {
+      const current = updatedStockMap.get(entry.ingredientId);
+      if (!current) continue;
+      const restored = {
+        ...current,
+        currentStock: Math.round((current.currentStock + entry.quantity) * 1000) / 1000,
+        updatedAt: now,
+      };
+      updatedStockMap.set(current.id, restored);
+      await kitchenDbService.saveCenterStockItem(currentCenter.id, restored);
+    }
+
+    setStockItems(Array.from(updatedStockMap.values()));
+
+    const nextMealDeductions = { ...(targetDay.mealStockDeductions || {}) };
+    delete nextMealDeductions[mealKey];
+
+    const updatedPlan: FifteenDayMenuPlan = {
+      ...targetPlan,
+      days: {
+        ...targetPlan.days,
+        [dayNumber]: {
+          ...targetDay,
+          mealStockDeductions: nextMealDeductions,
+        },
+      },
+      updatedAt: now,
+    };
+
+    setMenuPlans((prev) =>
+      sortMenuPlansChronologically(prev.map((p) => (p.id === updatedPlan.id ? updatedPlan : p)))
+    );
+    await kitchenDbService.saveCenterMenuPlan(currentCenter.id, updatedPlan);
+
+    const mealLabel = MEAL_LABELS[mealKey] || mealKey;
+    const log = await kitchenDbService.logAuditAction({
+      centerId: currentCenter.id,
+      centerName: currentCenter.name,
+      category: 'stock',
+      actionType: 'STOCK_USAGE_REVERT',
+      entityId: targetPlan.id,
+      entityName: `Day ${dayNumber} • ${mealLabel} (${targetDay.date})`,
+      performedByUid: currentUser.uid,
+      performedByName: currentUser.name,
+      performedByRole: currentUser.role,
+      details: {
+        dayNumber,
+        mealType: mealLabel,
+        summary: `Reverted ${mealLabel} stock deduction for Day ${dayNumber} (${targetDay.date}) in "${targetPlan.title}": restored ${toRestore.length} ingredient(s) to stock.`,
+      },
+    });
+    setAuditLogs((prev) => [log, ...prev]);
+  };
 
   const confirmDayStockUsage = async (
     dayNumber: number,
@@ -1227,6 +1522,9 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
         patterns,
         savePattern,
         deletePattern,
+        programs,
+        saveProgram,
+        deleteProgram,
         menuPlans,
         activeMenuPlan,
         selectedPlanId: activeMenuPlan.id,
@@ -1240,6 +1538,8 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
         canApproveActiveMenu,
         repetitionCheck,
         requisitionSummary,
+        confirmMealStockUsage,
+        revertMealStockUsage,
         confirmDayStockUsage,
         revertDayStockUsage,
         auditLogs,

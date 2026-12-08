@@ -1,6 +1,8 @@
 import { FifteenDayMenuPlan, MealSlotKey } from '../types/menu';
 import { MenuPattern, PatternIntensity, Recipe } from '../types/recipe';
 import { IngredientStockItem } from '../types/stock';
+import { Program, getProgramSummaryByMealForDate, getProgramSummaryForDateAndMeal } from '../types/program';
+import { DEFAULT_MEAL_HEADCOUNTS } from '../config/constants';
 import { convertToBaseUnit, roundKitchenQuantity } from './unitConverter';
 import { getEffectiveServingsPerYield, getRecipeScaleMultiplier } from './patternScaler';
 
@@ -94,24 +96,35 @@ function deductDaySlotsFromVirtualStock(
   virtualStock: Map<string, number>,
   recipeMap: Map<string, Recipe>,
   stockMap: Map<string, IngredientStockItem>,
-  skipSlot?: MealSlotKey
+  skipSlot?: MealSlotKey,
+  programs: Program[] = []
 ): void {
   if (!day || day.stockDeducted) return;
 
-  const entries: Array<[MealSlotKey, FifteenDayMenuPlan['days'][number]['breakfast'] | undefined]> = [
-    ['breakfast', day.breakfast],
-    ['lunch', day.lunch],
-    ['dinner', day.dinner],
-    ['brahmacariBreakfast', day.brahmacariBreakfast],
-    ['brahmacariLunch', day.brahmacariLunch],
+  const progByMeal =
+    programs.length > 0
+      ? getProgramSummaryByMealForDate(programs, day.date)
+      : {
+          breakfast: { programs: [], extraCount: 0, hasSpecialProgram: false, hasGeneralProgram: false },
+          lunch: { programs: [], extraCount: 0, hasSpecialProgram: false, hasGeneralProgram: false },
+          dinner: { programs: [], extraCount: 0, hasSpecialProgram: false, hasGeneralProgram: false },
+        };
+
+  const entries: Array<[MealSlotKey, FifteenDayMenuPlan['days'][number]['breakfast'] | undefined, number]> = [
+    ['breakfast', day.breakfast, (day.breakfast?.headcount || 0) + progByMeal.breakfast.extraCount],
+    ['lunch', day.lunch, (day.lunch?.headcount || 0) + progByMeal.lunch.extraCount],
+    ['dinner', day.dinner, (day.dinner?.headcount || 0) + progByMeal.dinner.extraCount],
+    ['brahmacariBreakfast', day.brahmacariBreakfast, day.brahmacariBreakfast?.headcount || 0],
+    ['brahmacariLunch', day.brahmacariLunch, day.brahmacariLunch?.headcount || 0],
   ];
 
-  for (const [slotKey, slot] of entries) {
-    if (!slot || slotKey === skipSlot || (slot.headcount || 0) <= 0) continue;
+  for (const [slotKey, slot, effectiveHeadcount] of entries) {
+    if (!slot || slotKey === skipSlot || effectiveHeadcount <= 0) continue;
+    if (day.mealStockDeductions?.[slotKey]?.deducted) continue;
     for (const rId of slot.recipeIds || []) {
       const recipe = recipeMap.get(rId);
       if (recipe) {
-        deductRecipeFromVirtualStock(recipe, slot.headcount, virtualStock, stockMap);
+        deductRecipeFromVirtualStock(recipe, effectiveHeadcount, virtualStock, stockMap);
       }
     }
   }
@@ -128,6 +141,7 @@ export function buildAvailableVirtualStock(params: {
   allPlans?: FifteenDayMenuPlan[];
   excludePlanId?: string;
   targetEndDate?: string;
+  programs?: Program[];
 }): Map<string, number> {
   const virtualStock = new Map<string, number>();
   const stockMap = new Map(params.stockItems.map((s) => [s.id, s]));
@@ -142,7 +156,7 @@ export function buildAvailableVirtualStock(params: {
       const day = plan.days?.[d];
       if (!day || day.stockDeducted) continue;
       if (params.targetEndDate && day.date && day.date > params.targetEndDate) continue;
-      deductDaySlotsFromVirtualStock(day, virtualStock, params.recipeMap, stockMap);
+      deductDaySlotsFromVirtualStock(day, virtualStock, params.recipeMap, stockMap, undefined, params.programs);
     }
   }
 
@@ -160,6 +174,7 @@ export function buildRemainingStockForPlanSlot(params: {
   activePlan: FifteenDayMenuPlan;
   targetDayNumber: number;
   targetSlotKey: MealSlotKey;
+  programs?: Program[];
 }): Map<string, number> {
   const stockMap = new Map(params.stockItems.map((s) => [s.id, s]));
   const virtualStock = buildAvailableVirtualStock({
@@ -168,6 +183,7 @@ export function buildRemainingStockForPlanSlot(params: {
     allPlans: params.allPlans,
     excludePlanId: params.activePlan.id,
     targetEndDate: params.activePlan.endDate,
+    programs: params.programs,
   });
 
   // Also subtract un-deducted days 1..targetDayNumber already populated in activePlan (except target slot)
@@ -179,7 +195,8 @@ export function buildRemainingStockForPlanSlot(params: {
       virtualStock,
       params.recipeMap,
       stockMap,
-      d === params.targetDayNumber ? params.targetSlotKey : undefined
+      d === params.targetDayNumber ? params.targetSlotKey : undefined,
+      params.programs
     );
   }
 
@@ -517,6 +534,7 @@ export function rankRecipesForSlot(params: {
   headcount: number;
   stockItems: IngredientStockItem[];
   allPlans?: FifteenDayMenuPlan[];
+  programs?: Program[];
 }): RankedRecipeSuggestion[] {
   const {
     candidates,
@@ -528,6 +546,7 @@ export function rankRecipesForSlot(params: {
     headcount,
     stockItems,
     allPlans,
+    programs,
   } = params;
 
   const isAshramSlot = slotKey === 'brahmacariBreakfast' || slotKey === 'brahmacariLunch';
@@ -541,6 +560,7 @@ export function rankRecipesForSlot(params: {
     activePlan,
     targetDayNumber: dayNumber,
     targetSlotKey: slotKey,
+    programs,
   });
 
   const currentDay = activePlan.days?.[dayNumber];
@@ -669,6 +689,7 @@ function rankPatternsAgainstVirtualStock(params: {
   headcount: number;
   intensityFilter?: PatternIntensity | 'All';
   requireMealMatch?: boolean;
+  programs?: Program[];
 }): RankedPatternSuggestion[] {
   const {
     patterns,
@@ -682,11 +703,16 @@ function rankPatternsAgainstVirtualStock(params: {
     headcount,
     intensityFilter = 'All',
     requireMealMatch = false,
+    programs = [],
   } = params;
 
   const isAshramSlot = slotKey === 'brahmacariBreakfast' || slotKey === 'brahmacariLunch';
   const currentDay = activePlan.days?.[dayNumber];
   const isFastingDay = Boolean(currentDay?.isEkadashi || currentDay?.isFasting);
+  const isGeneralMealSlot = slotKey === 'breakfast' || slotKey === 'lunch' || slotKey === 'dinner';
+  const requiresSpecialSlot =
+    isGeneralMealSlot &&
+    Boolean(currentDay?.date && getProgramSummaryForDateAndMeal(programs, currentDay.date, slotKey).hasSpecialProgram);
 
   const sameDayIds = getDaySlotRecipeSet(currentDay, isAshramSlot, slotKey);
   const prevDayIds =
@@ -710,6 +736,12 @@ function rankPatternsAgainstVirtualStock(params: {
     const patIntensity: PatternIntensity = pat.intensity || 'Medium';
     if (intensityFilter !== 'All' && patIntensity !== intensityFilter) return false;
     if (requireMealMatch && !isPatternCompatibleWithSlot(pat.mealType, slotKey)) return false;
+    const patCategory = pat.menuCategory || 'General';
+    if (requiresSpecialSlot) {
+      if (patCategory !== 'Special') return false;
+    } else {
+      if (patCategory === 'Special') return false;
+    }
     return pat.recipeIds.length > 0;
   });
 
@@ -817,6 +849,7 @@ export function rankPatternsForSlot(params: {
   stockItems: IngredientStockItem[];
   allPlans?: FifteenDayMenuPlan[];
   intensityFilter?: PatternIntensity | 'All';
+  programs?: Program[];
 }): RankedPatternSuggestion[] {
   const recipeMap = new Map(params.allRecipes.map((r) => [r.id, r]));
   const stockMap = new Map(params.stockItems.map((s) => [s.id, s]));
@@ -827,6 +860,7 @@ export function rankPatternsForSlot(params: {
     activePlan: params.activePlan,
     targetDayNumber: params.dayNumber,
     targetSlotKey: params.slotKey,
+    programs: params.programs,
   });
 
   return rankPatternsAgainstVirtualStock({
@@ -841,13 +875,14 @@ export function rankPatternsForSlot(params: {
     headcount: params.headcount,
     intensityFilter: params.intensityFilter,
     requireMealMatch: false,
+    programs: params.programs,
   });
 }
 
 /**
  * Schedules Light / Medium / Heavy patterns across any selected day(s) & meal slot(s)
  * (`breakfast`, `lunch`, `dinner`), automatically choosing the best pattern for each slot
- * while enforcing Ekadashi rules, non-repetition / rollover cooldowns, and virtual stock depletion.
+ * while enforcing Ekadashi rules, Program Special/General rules, non-repetition cooldowns, and virtual stock.
  */
 export function schedulePatternsByRulesForDays(params: {
   activePlan: FifteenDayMenuPlan;
@@ -858,6 +893,7 @@ export function schedulePatternsByRulesForDays(params: {
   stockItems: IngredientStockItem[];
   allPlans?: FifteenDayMenuPlan[];
   previousCyclePlan?: FifteenDayMenuPlan;
+  programs?: Program[];
 }): PatternScheduleResult {
   const {
     activePlan,
@@ -868,6 +904,7 @@ export function schedulePatternsByRulesForDays(params: {
     stockItems,
     allPlans,
     previousCyclePlan,
+    programs = [],
   } = params;
 
   const recipeMap = new Map(allRecipes.map((r) => [r.id, r]));
@@ -878,6 +915,7 @@ export function schedulePatternsByRulesForDays(params: {
     allPlans,
     excludePlanId: activePlan.id,
     targetEndDate: activePlan.endDate,
+    programs,
   });
 
   const targetSet = new Set<string>();
@@ -893,18 +931,20 @@ export function schedulePatternsByRulesForDays(params: {
   for (let d = 1; d <= 15; d++) {
     const day = activePlan.days?.[d];
     if (!day || day.stockDeducted) continue;
-    const allSlots: Array<[MealSlotKey, FifteenDayMenuPlan['days'][number]['breakfast'] | undefined]> = [
-      ['breakfast', day.breakfast],
-      ['lunch', day.lunch],
-      ['dinner', day.dinner],
-      ['brahmacariBreakfast', day.brahmacariBreakfast],
-      ['brahmacariLunch', day.brahmacariLunch],
+    const progByMeal = getProgramSummaryByMealForDate(programs, day.date);
+    const allSlots: Array<[MealSlotKey, FifteenDayMenuPlan['days'][number]['breakfast'] | undefined, number]> = [
+      ['breakfast', day.breakfast, (day.breakfast?.headcount || 0) + progByMeal.breakfast.extraCount],
+      ['lunch', day.lunch, (day.lunch?.headcount || 0) + progByMeal.lunch.extraCount],
+      ['dinner', day.dinner, (day.dinner?.headcount || 0) + progByMeal.dinner.extraCount],
+      ['brahmacariBreakfast', day.brahmacariBreakfast, day.brahmacariBreakfast?.headcount || 0],
+      ['brahmacariLunch', day.brahmacariLunch, day.brahmacariLunch?.headcount || 0],
     ];
-    for (const [k, slot] of allSlots) {
-      if (!slot || targetSet.has(`${d}:${k}`) || (slot.headcount || 0) <= 0) continue;
+    for (const [k, slot, effCount] of allSlots) {
+      if (!slot || targetSet.has(`${d}:${k}`) || effCount <= 0) continue;
+      if (day.mealStockDeductions?.[k]?.deducted) continue;
       for (const rId of slot.recipeIds || []) {
         const rec = recipeMap.get(rId);
-        if (rec) deductRecipeFromVirtualStock(rec, slot.headcount, virtualStock, stockMap);
+        if (rec) deductRecipeFromVirtualStock(rec, effCount, virtualStock, stockMap);
       }
     }
   }
@@ -916,10 +956,14 @@ export function schedulePatternsByRulesForDays(params: {
   for (const dayNumber of cleanDays) {
     const day = { ...workingDays[dayNumber] };
     workingDays[dayNumber] = day;
+    const progByMeal = getProgramSummaryByMealForDate(programs, day.date);
 
     for (const { slotKey, intensity } of slotTargets) {
-      const existingSlot = day[slotKey] || { recipeIds: [], headcount: slotKey === 'lunch' ? 150 : 100 };
-      const headcount = existingSlot.headcount || (slotKey === 'lunch' ? 150 : 100);
+      const defaultHeadcount = DEFAULT_MEAL_HEADCOUNTS[slotKey];
+      const existingSlot = day[slotKey] || { recipeIds: [], headcount: defaultHeadcount };
+      const baseHeadcount = existingSlot.headcount ?? defaultHeadcount;
+      const mealProg = progByMeal[slotKey];
+      const effectiveHeadcount = baseHeadcount + mealProg.extraCount;
       const workingPlan: FifteenDayMenuPlan = { ...activePlan, days: workingDays };
 
       const ranked = rankPatternsAgainstVirtualStock({
@@ -931,18 +975,22 @@ export function schedulePatternsByRulesForDays(params: {
         previousCyclePlan,
         dayNumber,
         slotKey,
-        headcount,
+        headcount: effectiveHeadcount,
         intensityFilter: intensity,
         requireMealMatch: true,
+        programs,
       });
 
       if (ranked.length === 0) {
+        const isSpecialDay = mealProg.hasSpecialProgram;
         skipped.push({
           dayNumber,
           date: day.date,
           slotKey,
           intensity,
-          reason: `No ${intensity} pattern configured for ${slotKey}.`,
+          reason: isSpecialDay
+            ? `Special Program on this day: no Special ${intensity} ${slotKey} pattern configured.`
+            : `No General ${intensity} pattern configured for ${slotKey}.`,
         });
         continue;
       }
@@ -967,7 +1015,7 @@ export function schedulePatternsByRulesForDays(params: {
       };
 
       for (const rec of chosen.recipes) {
-        deductRecipeFromVirtualStock(rec, headcount, virtualStock, stockMap);
+        deductRecipeFromVirtualStock(rec, effectiveHeadcount, virtualStock, stockMap);
       }
 
       applied.push({

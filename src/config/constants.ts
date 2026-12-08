@@ -30,3 +30,21 @@ export const MEAL_TYPES: MealType[] = [
 
 export const DEFAULT_CYCLE_START_DATE = '2026-11-01';
 export const TOTAL_CYCLE_DAYS = 15;
+
+export const DEFAULT_MEAL_HEADCOUNTS = {
+  breakfast: 15,
+  brahmacariBreakfast: 10,
+  lunch: 15,
+  brahmacariLunch: 10,
+  dinner: 30,
+} as const;
+
+export const DAYS_OF_WEEK = [
+  { value: 0 as const, label: 'Sunday', short: 'Sun' },
+  { value: 1 as const, label: 'Monday', short: 'Mon' },
+  { value: 2 as const, label: 'Tuesday', short: 'Tue' },
+  { value: 3 as const, label: 'Wednesday', short: 'Wed' },
+  { value: 4 as const, label: 'Thursday', short: 'Thu' },
+  { value: 5 as const, label: 'Friday', short: 'Fri' },
+  { value: 6 as const, label: 'Saturday', short: 'Sat' },
+];

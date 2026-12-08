@@ -1,4 +1,5 @@
 import { StockCategory, MeasureIndex } from './stock';
+import { MealSlotKey } from './menu';
 
 export interface DayWiseRequirementItem {
   ingredientId: string;
@@ -24,11 +25,23 @@ export interface RecipeCostBreakdown {
   recipeId: string;
   recipeName: string;
   mealType: string;
+  slotKey?: MealSlotKey;
   headcount: number;
   recipeTotalCost: number;
   costPerPerson: number;
   isAshram?: boolean;
   items: RecipeIngredientCostItem[];
+}
+
+export interface MealRequirementSummary {
+  slotKey: MealSlotKey;
+  label: string;
+  headcount: number;
+  programHeadcount?: number;
+  programNames?: string[];
+  recipeCount: number;
+  totalCost: number;
+  ingredients: DayWiseRequirementItem[];
 }
 
 export interface DayRequirement {
@@ -37,6 +50,9 @@ export interface DayRequirement {
   isEkadashi: boolean;
   occasionName?: string;
   totalHeadcount: number;
+  programDinnerCount?: number;
+  programDinnerNames?: string[];
+  meals?: Partial<Record<MealSlotKey, MealRequirementSummary>>;
   recipes: RecipeCostBreakdown[];
   ingredients: DayWiseRequirementItem[];
   dayTotalCost: number;

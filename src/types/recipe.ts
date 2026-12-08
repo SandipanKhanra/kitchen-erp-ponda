@@ -4,6 +4,7 @@ export type RecipeType = 'Beverage' | 'Snack' | 'Sweet' | 'Curry' | 'Rice' | 'Br
 export type MeasurableIndex = 'per person' | 'kg' | 'litre' | 'piece';
 export type YieldConversionMode = 'persons_fed' | 'serving_size';
 export type PatternIntensity = 'Light' | 'Medium' | 'Heavy';
+export type MenuCategory = 'General' | 'Special';
 
 export interface RecipeIngredientItem {
   ingredientId: string;
@@ -29,6 +30,7 @@ export interface Recipe {
   cookTimeMinutes: number;
   description?: string;
   isAshramSpecific?: boolean; // Dedicated recipe for Brahmacari Ashram
+  menuCategory?: MenuCategory; // 'General' (default) or 'Special' (required for Special Programs)
   ingredients: RecipeIngredientItem[];
   createdAt: string;
   updatedAt: string;
@@ -40,6 +42,7 @@ export interface MenuPattern {
   name: string;               // e.g. "Pattern 1 - Traditional Raj Bhog"
   mealType: MealType;
   intensity?: PatternIntensity; // Light, Medium, Heavy (defaults to Medium for legacy patterns)
+  menuCategory?: MenuCategory; // 'General' (default) or 'Special' (required for Special Programs)
   recipeIds: string[];        // Recipes contained in this pattern
   description?: string;
   createdAt: string;

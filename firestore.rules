@@ -80,6 +80,11 @@ service cloud.firestore {
       allow read, write: if isApprovedUser();
     }
 
+    // Weekly Dinner Programs: approved kitchen users only
+    match /programs/{programId} {
+      allow read, write: if isApprovedUser();
+    }
+
     // ==========================================
     // 3. Center Addition Requests (Maker-Checker)
     // ==========================================

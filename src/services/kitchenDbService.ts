@@ -2,6 +2,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../config/firebase';
 import { IngredientStockItem } from '../types/stock';
 import { Recipe, MenuPattern } from '../types/recipe';
+import { Program } from '../types/program';
 import { FifteenDayMenuPlan } from '../types/menu';
 import { AuditLogEntry } from '../types/audit';
 import { Center } from '../types/center';
@@ -10,12 +11,14 @@ import {
   IStockRepository,
   IRecipeRepository,
   IPatternRepository,
+  IProgramRepository,
   IMenuRepository,
   IAuditRepository,
 } from '../types/repositories';
 import { StockRepository } from './repositories/StockRepository';
 import { RecipeRepository } from './repositories/RecipeRepository';
 import { PatternRepository } from './repositories/PatternRepository';
+import { ProgramRepository } from './repositories/ProgramRepository';
 import { MenuRepository } from './repositories/MenuRepository';
 import { AuditRepository } from './repositories/AuditRepository';
 
@@ -33,6 +36,7 @@ export class KitchenDbService implements IKitchenDbService {
     private readonly stockRepo: IStockRepository = new StockRepository(),
     private readonly recipeRepo: IRecipeRepository = new RecipeRepository(),
     private readonly patternRepo: IPatternRepository = new PatternRepository(),
+    private readonly programRepo: IProgramRepository = new ProgramRepository(),
     private readonly menuRepo: IMenuRepository = new MenuRepository(),
     private readonly auditRepo: IAuditRepository = new AuditRepository()
   ) {}
@@ -66,6 +70,23 @@ export class KitchenDbService implements IKitchenDbService {
 
   saveCenterPattern(centerId: string, pattern: MenuPattern): Promise<void> {
     return this.patternRepo.saveCenterPattern(centerId, pattern);
+  }
+
+  deleteCenterPattern(centerId: string, patternId: string): Promise<void> {
+    return this.patternRepo.deleteCenterPattern(centerId, patternId);
+  }
+
+  // Programs
+  fetchCenterPrograms(centerId: string): Promise<Program[]> {
+    return this.programRepo.fetchCenterPrograms(centerId);
+  }
+
+  saveCenterProgram(centerId: string, program: Program): Promise<void> {
+    return this.programRepo.saveCenterProgram(centerId, program);
+  }
+
+  deleteCenterProgram(centerId: string, programId: string): Promise<void> {
+    return this.programRepo.deleteCenterProgram(centerId, programId);
   }
 
   // Menus

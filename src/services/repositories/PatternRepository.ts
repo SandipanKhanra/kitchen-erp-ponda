@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../../config/firebase';
 import { MenuPattern } from '../../types/recipe';
 import { IPatternRepository } from '../../types/repositories';
@@ -52,6 +52,21 @@ export class PatternRepository implements IPatternRepository {
         await setDoc(doc(db, 'patterns', pattern.id), pat, { merge: true });
       } catch (err) {
         console.warn('[PatternRepository] Failed to save pattern in Firestore:', err);
+      }
+    }
+  }
+
+  async deleteCenterPattern(centerId: string, patternId: string): Promise<void> {
+    if (!centerId) return;
+    const current = await this.fetchCenterPatterns(centerId);
+    const updated = current.filter((p) => p.id !== patternId);
+    SafeStorage.setItem(this.getLocalKey(centerId), updated);
+
+    if (isFirebaseConfigured && db) {
+      try {
+        await deleteDoc(doc(db, 'patterns', patternId));
+      } catch (err) {
+        console.warn('[PatternRepository] Failed to delete pattern in Firestore:', err);
       }
     }
   }

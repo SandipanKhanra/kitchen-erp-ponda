@@ -2,6 +2,8 @@ import { FifteenDayMenuPlan, DayMenuSchedule } from '../types/menu';
 import { Recipe } from '../types/recipe';
 import { IngredientStockItem } from '../types/stock';
 import { CenterLocation } from '../types/vaishnavaCalendar';
+import { Program, getProgramSummaryByMealForDate } from '../types/program';
+import { DEFAULT_MEAL_HEADCOUNTS } from '../config/constants';
 import { getVaishnavaOccasionForDate, isEkadashiOrFastingDate } from './vaishnavaCalendar';
 import {
   buildAvailableVirtualStock,
@@ -15,6 +17,7 @@ export interface AutoFillMenuOptions {
   stockItems?: IngredientStockItem[];
   allPlans?: FifteenDayMenuPlan[];
   previousCyclePlan?: FifteenDayMenuPlan;
+  programs?: Program[];
 }
 
 /**
@@ -113,25 +116,25 @@ export function generateAshramWeeklyRotation(
     ashramRecipes.filter(
       (r) => r.occasion === 'Normal' && (r.mealType === 'Breakfast' || r.mealType === 'Ashram Breakfast')
     ),
-    20
+    DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast
   );
   const normalLunch = sortByStock(
     ashramRecipes.filter(
       (r) => r.occasion === 'Normal' && (r.mealType === 'Lunch' || r.mealType === 'Ashram Lunch' || r.mealType === 'Dinner')
     ),
-    20
+    DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch
   );
   const ekadashiBreakfast = sortByStock(
     ashramRecipes.filter(
       (r) => r.occasion === 'Ekadashi' && (r.mealType === 'Breakfast' || r.mealType === 'Ashram Breakfast' || r.mealType === 'Dinner')
     ),
-    20
+    DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast
   );
   const ekadashiLunch = sortByStock(
     ashramRecipes.filter(
       (r) => r.occasion === 'Ekadashi' && (r.mealType === 'Lunch' || r.mealType === 'Ashram Lunch')
     ),
-    20
+    DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch
   );
 
   let normalBfIndex = 0;
@@ -199,11 +202,11 @@ export function createEmpty15DayMenu(centerId: string, location?: CenterLocation
       isEkadashi,
       isFasting,
       occasionTitle: occasion?.name,
-      breakfast: { recipeIds: [], headcount: 0 },
-      lunch: { recipeIds: [], headcount: 0 },
-      dinner: { recipeIds: [], headcount: 0 },
-      brahmacariBreakfast: { recipeIds: [], headcount: 0 },
-      brahmacariLunch: { recipeIds: [], headcount: 0 },
+      breakfast: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.breakfast },
+      lunch: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.lunch },
+      dinner: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.dinner },
+      brahmacariBreakfast: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast },
+      brahmacariLunch: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch },
     };
   }
 
@@ -348,11 +351,15 @@ export function generateFull15DayMenuFromStartDate(
   const endDate = addDaysISO(normalizedStart, 14);
 
   const ashramRecipes = recipes.filter((r) => r.type === 'Ashram' || r.isAshramSpecific);
-  const generalRecipes = recipes.filter((r) => r.type !== 'Ashram' && !r.isAshramSpecific);
-  const pool = generalRecipes.length > 0 ? generalRecipes : recipes;
+  const allGeneralRaw = recipes.filter((r) => r.type !== 'Ashram' && !r.isAshramSpecific);
+  const pool = allGeneralRaw.length > 0 ? allGeneralRaw : recipes;
 
-  const ekadashiPool = pool.filter((r) => r.occasion === 'Ekadashi' || r.occasion === 'Fasting');
-  const normalPool = pool.filter((r) => r.occasion !== 'Ekadashi' && r.occasion !== 'Fasting');
+  // Split by Program category ('Special' vs 'General' non-special)
+  const specialPool = pool.filter((r) => (r.menuCategory || 'General') === 'Special');
+  const generalCategoryPool = pool.filter((r) => (r.menuCategory || 'General') !== 'Special');
+
+  const ekadashiPool = generalCategoryPool.filter((r) => r.occasion === 'Ekadashi' || r.occasion === 'Fasting');
+  const normalPool = generalCategoryPool.filter((r) => r.occasion !== 'Ekadashi' && r.occasion !== 'Fasting');
 
   const normalBf = normalPool.filter((r) => r.mealType === 'Breakfast');
   const normalLunch = normalPool.filter((r) => r.mealType === 'Lunch' || r.mealType === 'Special Feast');
@@ -362,6 +369,16 @@ export function generateFull15DayMenuFromStartDate(
   const ekaLunch = ekadashiPool.filter((r) => r.mealType === 'Lunch' || r.mealType === 'Special Feast');
   const ekaDinner = ekadashiPool.filter((r) => r.mealType === 'Dinner' || r.mealType === 'Breakfast');
 
+  const specialNormalPool = specialPool.filter((r) => r.occasion !== 'Ekadashi' && r.occasion !== 'Fasting');
+  const specialEkadashiPool = specialPool.filter((r) => r.occasion === 'Ekadashi' || r.occasion === 'Fasting');
+  const specialNormalBf = specialNormalPool.filter((r) => r.mealType === 'Breakfast' || r.mealType === 'High Tea / Snacks');
+  const specialNormalLunch = specialNormalPool.filter((r) => r.mealType === 'Lunch' || r.mealType === 'Special Feast');
+  const specialNormalDinner = specialNormalPool.filter((r) => r.mealType === 'Dinner' || r.mealType === 'Special Feast' || r.mealType === 'High Tea / Snacks');
+  const specialEkaBf = specialEkadashiPool.filter((r) => r.mealType === 'Breakfast' || r.mealType === 'Lunch');
+  const specialEkaLunch = specialEkadashiPool.filter((r) => r.mealType === 'Lunch' || r.mealType === 'Special Feast');
+  const specialEkaDinner = specialEkadashiPool.filter((r) => r.mealType === 'Dinner' || r.mealType === 'Breakfast' || r.mealType === 'Lunch');
+
+  const programs = options?.programs || [];
   const stockItems = options?.stockItems || [];
   const hasStockData = stockItems.length > 0;
   const stockMap = new Map(stockItems.map((s) => [s.id, s]));
@@ -374,6 +391,7 @@ export function generateFull15DayMenuFromStartDate(
         allPlans: options?.allPlans,
         excludePlanId: existingPlan.id,
         targetEndDate: endDate,
+        programs,
       })
     : new Map<string, number>();
 
@@ -395,8 +413,8 @@ export function generateFull15DayMenuFromStartDate(
   if (hasStockData) {
     for (let d = 1; d <= 15; d++) {
       const existingDay = existingPlan.days[d];
-      const bfHeadcount = existingDay?.brahmacariBreakfast?.headcount ?? 20;
-      const lunchHeadcount = existingDay?.brahmacariLunch?.headcount ?? 20;
+      const bfHeadcount = existingDay?.brahmacariBreakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast;
+      const lunchHeadcount = existingDay?.brahmacariLunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch;
       (ashramRotation[d]?.breakfastRecipeIds || []).forEach((id) => {
         const r = recipeMap.get(id);
         if (r) deductRecipeFromVirtualStock(r, bfHeadcount, virtualStock, stockMap);
@@ -429,47 +447,76 @@ export function generateFull15DayMenuFromStartDate(
     const isFasting = isEkadashiOrFastingDate(dateStr, location);
     const existingDay = existingPlan.days[dayNum];
 
-    const bfHeadcount = existingDay?.breakfast?.headcount || 100;
-    const lunchHeadcount = existingDay?.lunch?.headcount || 150;
-    const dinnerHeadcount = existingDay?.dinner?.headcount || 110;
+    const bfHeadcount = existingDay?.breakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.breakfast;
+    const lunchHeadcount = existingDay?.lunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.lunch;
+    const dinnerHeadcount = existingDay?.dinner?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.dinner;
+
+    const progByMeal = getProgramSummaryByMealForDate(programs, dateStr);
+    const effectiveBfHeadcount = bfHeadcount + progByMeal.breakfast.extraCount;
+    const effectiveLunchHeadcount = lunchHeadcount + progByMeal.lunch.extraCount;
+    const effectiveDinnerHeadcount = dinnerHeadcount + progByMeal.dinner.extraCount;
 
     const sameDayIds = new Set<string>();
     const prevDayIds =
       dayNum === 1 ? prevCycleDay15Ids : getDaySlotRecipeSet(days[dayNum - 1], false);
 
-    const bfCandidates =
-      isEkadashi || isFasting
-        ? ekaBf.length > 0
-          ? ekaBf
-          : ekadashiPool
-        : normalBf.length > 0
-        ? normalBf
-        : normalPool;
-    const lunchCandidates =
-      isEkadashi || isFasting
-        ? ekaLunch.length > 0
-          ? ekaLunch
-          : ekadashiPool
-        : normalLunch.length > 0
-        ? normalLunch
-        : normalPool;
-    const dinnerCandidates =
-      isEkadashi || isFasting
-        ? ekaDinner.length > 0
-          ? ekaDinner
-          : ekadashiPool
-        : normalDinner.length > 0
-        ? normalDinner
-        : normalPool;
-
     const activeOccasionPool = isEkadashi || isFasting ? ekadashiPool : normalPool;
+    const activeSpecialFallbackPool = isEkadashi || isFasting ? specialEkadashiPool : specialPool;
+
+    const bfCandidates = progByMeal.breakfast.hasSpecialProgram
+      ? isEkadashi || isFasting
+        ? specialEkaBf.length > 0
+          ? specialEkaBf
+          : specialEkadashiPool
+        : specialNormalBf.length > 0
+        ? specialNormalBf
+        : specialNormalPool
+      : isEkadashi || isFasting
+      ? ekaBf.length > 0
+        ? ekaBf
+        : ekadashiPool
+      : normalBf.length > 0
+      ? normalBf
+      : normalPool;
+
+    const lunchCandidates = progByMeal.lunch.hasSpecialProgram
+      ? isEkadashi || isFasting
+        ? specialEkaLunch.length > 0
+          ? specialEkaLunch
+          : specialEkadashiPool
+        : specialNormalLunch.length > 0
+        ? specialNormalLunch
+        : specialNormalPool
+      : isEkadashi || isFasting
+      ? ekaLunch.length > 0
+        ? ekaLunch
+        : ekadashiPool
+      : normalLunch.length > 0
+      ? normalLunch
+      : normalPool;
+
+    const dinnerCandidates = progByMeal.dinner.hasSpecialProgram
+      ? isEkadashi || isFasting
+        ? specialEkaDinner.length > 0
+          ? specialEkaDinner
+          : specialEkadashiPool
+        : specialNormalDinner.length > 0
+        ? specialNormalDinner
+        : specialNormalPool
+      : isEkadashi || isFasting
+      ? ekaDinner.length > 0
+        ? ekaDinner
+        : ekadashiPool
+      : normalDinner.length > 0
+      ? normalDinner
+      : normalPool;
 
     const pickedBf = pickBestRecipeForAutoFill({
       candidates: bfCandidates,
-      fallbackPool: activeOccasionPool,
+      fallbackPool: progByMeal.breakfast.hasSpecialProgram ? activeSpecialFallbackPool : activeOccasionPool,
       preferredMealType: 'Breakfast',
       dayNumber: dayNum,
-      headcount: bfHeadcount,
+      headcount: effectiveBfHeadcount,
       sameDayIds,
       prevDayIds,
       prevCycleTailIds,
@@ -481,10 +528,10 @@ export function generateFull15DayMenuFromStartDate(
     });
     const pickedLunch = pickBestRecipeForAutoFill({
       candidates: lunchCandidates,
-      fallbackPool: activeOccasionPool,
+      fallbackPool: progByMeal.lunch.hasSpecialProgram ? activeSpecialFallbackPool : activeOccasionPool,
       preferredMealType: 'Lunch',
       dayNumber: dayNum,
-      headcount: lunchHeadcount,
+      headcount: effectiveLunchHeadcount,
       sameDayIds,
       prevDayIds,
       prevCycleTailIds,
@@ -496,10 +543,10 @@ export function generateFull15DayMenuFromStartDate(
     });
     const pickedDinner = pickBestRecipeForAutoFill({
       candidates: dinnerCandidates,
-      fallbackPool: activeOccasionPool,
+      fallbackPool: progByMeal.dinner.hasSpecialProgram ? activeSpecialFallbackPool : activeOccasionPool,
       preferredMealType: 'Dinner',
       dayNumber: dayNum,
-      headcount: dinnerHeadcount,
+      headcount: effectiveDinnerHeadcount,
       sameDayIds,
       prevDayIds,
       prevCycleTailIds,
@@ -530,11 +577,11 @@ export function generateFull15DayMenuFromStartDate(
       },
       brahmacariBreakfast: {
         recipeIds: ashramRotation[dayNum]?.breakfastRecipeIds || [],
-        headcount: existingDay?.brahmacariBreakfast?.headcount ?? 20,
+        headcount: existingDay?.brahmacariBreakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast,
       },
       brahmacariLunch: {
         recipeIds: ashramRotation[dayNum]?.lunchRecipeIds || [],
-        headcount: existingDay?.brahmacariLunch?.headcount ?? 20,
+        headcount: existingDay?.brahmacariLunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch,
       },
     };
   }
