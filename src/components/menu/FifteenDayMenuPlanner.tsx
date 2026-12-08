@@ -1029,7 +1029,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
 
       {/* Top Banner: Menu Approval Status */}
       <div
-        className={`p-4 sm:p-5 rounded-3xl transition-all backdrop-blur-md ${
+        className={`p-4 sm:p-5 rounded-3xl space-y-3.5 ${
           isApproved
             ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-x border-emerald-200/80 dark:border-emerald-800/70 border-t-2 border-t-emerald-500 border-b-2 border-b-teal-500/50'
             : isPending
@@ -1039,136 +1039,54 @@ export const FifteenDayMenuPlanner: React.FC = () => {
             : 'modern-card'
         }`}
       >
-        <div className="flex flex-col desk:flex-row justify-between items-start desk:items-center gap-4">
-          <div className="w-full desk:w-auto">
-            <div
-              onClick={() =>
-                setFocusedTopSectionMobile((prev) => (prev === 'banner' ? null : 'banner'))
-              }
-              className="flex items-center justify-between gap-2 cursor-pointer desk:cursor-default"
-            >
-              <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-                <span
-                  className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border ${
-                    isApproved
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
-                      : isPending
-                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700'
-                      : isRejected
-                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-300 border-rose-300 dark:border-rose-700'
-                      : 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'
-                  }`}
-                >
-                  {activeMenuPlan.status.replace('_', ' ').toUpperCase()}
-                </span>
-                <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                  {activeMenuPlan.title}
-                </h2>
-              </div>
-              <ChevronDown
-                className={`w-4 h-4 text-slate-400 desk:hidden flex-shrink-0 transition-transform ${
-                  isBannerOpenMobile ? 'rotate-180 text-orange-500' : ''
+        {/* Row 1: Status + Title + Primary Edit/History Controls */}
+        <div className="flex flex-col desk:flex-row desk:items-center justify-between gap-3">
+          <div
+            onClick={() =>
+              setFocusedTopSectionMobile((prev) => (prev === 'banner' ? null : 'banner'))
+            }
+            className="flex items-center justify-between gap-2 cursor-pointer desk:cursor-default"
+          >
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span
+                className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border ${
+                  isApproved
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                    : isPending
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                    : isRejected
+                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-300 border-rose-300 dark:border-rose-700'
+                    : 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'
                 }`}
-              />
-            </div>
-
-            <div className={`${isBannerOpenMobile ? 'block' : 'hidden desk:block'}`}>
-            <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 flex flex-wrap gap-2 items-center">
-              <span>
-                Created by: <strong>{activeMenuPlan.createdByName || 'Pending Update'}</strong>
+              >
+                {activeMenuPlan.status.replace('_', ' ').toUpperCase()}
               </span>
-              {activeMenuPlan.approvedByName && (
-                <span>
-                  &bull; Approved by: <strong className="text-emerald-600 dark:text-emerald-400">{displayApprovedByName}</strong>
-                </span>
-              )}
-              {isRejected && activeMenuPlan.rejectionReason && (
-                <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                  &bull; Rejected: {activeMenuPlan.rejectionReason}
-                </span>
-              )}
+              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
+                {activeMenuPlan.title}
+              </h2>
             </div>
-
-            {/* Start Date Selector -> Auto-Calculates 2 Weeks & Fills Menus */}
-            <div className="mt-3 flex flex-wrap items-center gap-2.5 text-xs">
-              <div className={`flex items-center space-x-2 bg-white/80 dark:bg-slate-900/70 px-3 py-1.5 rounded-xl border ${isApproved && !isSAdmin ? 'border-emerald-300 dark:border-emerald-700 opacity-70' : 'border-slate-200 dark:border-slate-700'}`}>
-                <CalendarIcon className="w-3.5 h-3.5 text-orange-500" />
-                <label htmlFor="cycle-start-date" className="font-bold text-slate-600 dark:text-slate-300">
-                  Start Date:
-                </label>
-                <input
-                  id="cycle-start-date"
-                  type="date"
-                  max={maxAdvanceStartDate}
-                  value={activeMenuPlan.startDate}
-                  onChange={(e) => handleStartDateChange(e.target.value)}
-                  disabled={isApproved && !isSAdmin}
-                  className={`bg-transparent font-bold text-slate-900 dark:text-white focus:outline-none ${isApproved && !isSAdmin ? 'cursor-not-allowed' : 'cursor-pointer'}`}
-                />
-              </div>
-              <span className="text-slate-500 dark:text-slate-400 font-semibold">
-                2-Week Span: <strong className="text-slate-800 dark:text-slate-200">{formatDateDDMMYYYY(activeMenuPlan.startDate)}</strong> to{' '}
-                <strong className="text-slate-800 dark:text-slate-200">{formatDateDDMMYYYY(activeMenuPlan.endDate)}</strong>
-              </span>
-              {isApproved && !isSAdmin ? (
-                <button
-                  type="button"
-                  onClick={() => openCreatePlanModal()}
-                  disabled={activeUpcomingPlans.length >= MAX_ADVANCE_PLANS}
-                  className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-indigo-100/90 hover:bg-indigo-200 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-300 dark:border-indigo-700 disabled:opacity-50 transition"
-                  title="Schedule a new 15-day plan in advance without modifying this approved cycle"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Plan Next Cycle</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleAutoFill}
-                  className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-orange-100/90 hover:bg-orange-200 dark:bg-orange-950/60 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 font-bold border-y border-orange-200 dark:border-orange-800 border-l-2 border-l-orange-500 border-r-2 border-r-amber-500/60 transition"
-                  title="Recalculate 2 weeks from start date and auto-fill menus"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Auto-Fill 2 Weeks</span>
-                </button>
-              )}
-            </div>
-
-            {startDateConflict && (
-              <div className="mt-3 p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
-                  <span>{startDateConflict.reason}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleStartDateChange(startDateConflict.suggestedDate)}
-                  className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold flex-shrink-0 transition"
-                >
-                  Use Free Date ({formatDateDDMMYYYY(startDateConflict.suggestedDate)})
-                </button>
-              </div>
-            )}
-            </div>
+            <ChevronDown
+              className={`w-4 h-4 text-slate-400 desk:hidden flex-shrink-0 transition-transform ${
+                isBannerOpenMobile ? 'rotate-180 text-orange-500' : ''
+              }`}
+            />
           </div>
 
-          {/* Action Buttons & Audit Trail */}
           <div className={`${isBannerOpenMobile ? 'flex' : 'hidden desk:flex'} flex-wrap items-center gap-2 text-xs`}>
-            {/* Update button: hidden for regular users when menu is approved */}
             {!isLockedForUser && (
-            <button
-              onClick={handleCommitUpdate}
-              disabled={isUpdating}
-              className={`flex items-center space-x-1.5 px-4 py-2 rounded-xl font-bold modern-btn-primary ${
-                hasUnsavedChanges
-                  ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white shadow-orange-500/25 ring-2 ring-orange-300 dark:ring-orange-700'
-                  : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white shadow-slate-900/15'
-              } disabled:opacity-60`}
-              title="Save changes to Firestore and record in Audit Trail"
-            >
-              {isUpdating ? <LoadingSpinner size="xs" /> : <Save className="w-4 h-4" />}
-              <span>{isUpdating ? 'Updating...' : hasUnsavedChanges ? 'Update*' : 'Update'}</span>
-            </button>
+              <button
+                onClick={handleCommitUpdate}
+                disabled={isUpdating}
+                className={`flex items-center space-x-1.5 px-4 py-2 rounded-xl font-bold modern-btn-primary ${
+                  hasUnsavedChanges
+                    ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white shadow-orange-500/25 ring-2 ring-orange-300 dark:ring-orange-700'
+                    : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white shadow-slate-900/15'
+                } disabled:opacity-60`}
+                title="Save changes to Firestore and record in Audit Trail"
+              >
+                {isUpdating ? <LoadingSpinner size="xs" /> : <Save className="w-4 h-4" />}
+                <span>{isUpdating ? 'Updating...' : hasUnsavedChanges ? 'Update*' : 'Update'}</span>
+              </button>
             )}
 
             <button
@@ -1180,80 +1098,169 @@ export const FifteenDayMenuPlanner: React.FC = () => {
               <span>Audit History</span>
             </button>
 
-            {isPending && isSelfCreated && !isSAdmin && (
-              <div className="flex items-center space-x-1.5 text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-900/40 px-3 py-2 rounded-xl border border-amber-300">
-                <Info className="w-4 h-4 text-amber-600" />
-                <span className="font-semibold">
-                  Awaiting review from another Center Admin.
-                </span>
-              </div>
-            )}
-
-            {isPending && !isSAdmin && (() => {
-              const baseUrl =
-                typeof window !== 'undefined'
-                  ? window.location.origin
-                  : 'https://iskcon-ponda-kitchen-erp.web.app';
-              const waMessage = [
-                '🙏 *Hare Krishna!*',
-                '*15-Day Prasadam Menu — Approval Request*',
-                '',
-                `🏛️ *Center:* ${currentCenter?.name || 'ISKCON Center'}`,
-                `📋 *Menu Plan:* ${activeMenuPlan.title}`,
-                `📅 *Cycle:* ${formatDateDDMMYYYY(activeMenuPlan.startDate)} to ${formatDateDDMMYYYY(activeMenuPlan.endDate)}`,
-                `👤 *Updated By:* ${currentUser.name}`,
-                '⏳ *Status:* Pending Admin Approval',
-                '',
-                '_Please have another Center Admin review and approve this menu plan before it is finalized._',
-                '',
-                '🔗 *Review & Approve Menu:*',
-                `${baseUrl}/menu-planner`,
-                '',
-                '🏠 *Open Kitchen ERP:*',
-                `${baseUrl}/`,
-              ].join('\n');
-
-              return (
-                <a
-                  href={`https://wa.me/?text=${encodeURIComponent(waMessage)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center space-x-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition"
-                  title="Send formatted approval request to Center Admins via WhatsApp"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Notify via WhatsApp</span>
-                </a>
-              );
-            })()}
-
-            {isPending && canApproveActiveMenu && (
-              <>
-                <button
-                  onClick={handleApprove}
-                  className="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl font-bold shadow-md shadow-emerald-600/20"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Approve 15-Day Menu</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsRejectModalOpen(true)}
-                  className="flex items-center space-x-1.5 border border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-3.5 py-2 rounded-xl font-bold transition"
-                >
-                  <X className="w-4 h-4" />
-                  <span>Reject</span>
-                </button>
-              </>
-            )}
-
             {isApproved && (
-              <span className="flex items-center space-x-1.5 text-emerald-700 dark:text-emerald-300 font-bold bg-emerald-100 dark:bg-emerald-900/60 px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800">
+              <span className="flex items-center space-x-1.5 text-emerald-700 dark:text-emerald-300 font-bold bg-emerald-100 dark:bg-emerald-900/60 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{isLockedForUser ? 'Approved & Locked (Read-Only)' : 'Live & Approved'}</span>
+                <span>{isLockedForUser ? 'Approved & Locked' : 'Live & Approved'}</span>
               </span>
             )}
           </div>
+        </div>
+
+        {/* Row 2: Scannable Cycle Details (Dates, Author, Auto-Fill) */}
+        <div className={`${isBannerOpenMobile ? 'block' : 'hidden desk:block'} space-y-3`}>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className={`flex items-center space-x-1.5 bg-white/85 dark:bg-slate-900/75 px-3 py-1.5 rounded-xl border ${isApproved && !isSAdmin ? 'border-emerald-300 dark:border-emerald-700 opacity-70' : 'border-slate-200 dark:border-slate-700'}`}>
+                <CalendarIcon className="w-3.5 h-3.5 text-orange-500" />
+                <label htmlFor="cycle-start-date" className="font-bold text-slate-500 dark:text-slate-400">
+                  Start:
+                </label>
+                <input
+                  id="cycle-start-date"
+                  type="date"
+                  max={maxAdvanceStartDate}
+                  value={activeMenuPlan.startDate}
+                  onChange={(e) => handleStartDateChange(e.target.value)}
+                  disabled={isApproved && !isSAdmin}
+                  className={`bg-transparent font-bold text-slate-900 dark:text-white focus:outline-none ${isApproved && !isSAdmin ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                />
+              </div>
+
+              <span className="px-2.5 py-1.5 rounded-xl bg-white/70 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/70 text-slate-600 dark:text-slate-300 font-semibold">
+                {formatDateDDMMYYYY(activeMenuPlan.startDate)} → {formatDateDDMMYYYY(activeMenuPlan.endDate)}
+              </span>
+
+              <span className="px-2.5 py-1.5 rounded-xl bg-white/70 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/70 text-slate-600 dark:text-slate-300">
+                By <strong className="text-slate-900 dark:text-white">{activeMenuPlan.createdByName || 'Pending Update'}</strong>
+              </span>
+
+              {activeMenuPlan.approvedByName && (
+                <span className="px-2.5 py-1.5 rounded-xl bg-emerald-100/70 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold">
+                  Approved by <strong>{displayApprovedByName}</strong>
+                </span>
+              )}
+
+              {isRejected && activeMenuPlan.rejectionReason && (
+                <span className="px-2.5 py-1.5 rounded-xl bg-rose-100/80 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold">
+                  Rejected: {activeMenuPlan.rejectionReason}
+                </span>
+              )}
+            </div>
+
+            {isApproved && !isSAdmin ? (
+              <button
+                type="button"
+                onClick={() => openCreatePlanModal()}
+                disabled={activeUpcomingPlans.length >= MAX_ADVANCE_PLANS}
+                className="flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-indigo-100/90 hover:bg-indigo-200 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-300 dark:border-indigo-700 disabled:opacity-50 transition"
+                title="Schedule a new 15-day plan in advance without modifying this approved cycle"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Plan Next Cycle</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleAutoFill}
+                className="flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-orange-100/90 hover:bg-orange-200 dark:bg-orange-950/60 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 font-bold border border-orange-200 dark:border-orange-800 transition"
+                title="Recalculate 2 weeks from start date and auto-fill menus"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Auto-Fill 2 Weeks</span>
+              </button>
+            )}
+          </div>
+
+          {startDateConflict && (
+            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
+                <span>{startDateConflict.reason}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleStartDateChange(startDateConflict.suggestedDate)}
+                className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold flex-shrink-0 transition"
+              >
+                Use Free Date ({formatDateDDMMYYYY(startDateConflict.suggestedDate)})
+              </button>
+            </div>
+          )}
+
+          {/* Row 3: Dedicated Pending Approval Strip (only when awaiting review) */}
+          {isPending && (
+            <div className="p-3 rounded-2xl bg-white/80 dark:bg-slate-900/65 border border-amber-300/80 dark:border-amber-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+              <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+                <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                <span className="font-semibold">
+                  {isSelfCreated && !isSAdmin
+                    ? 'Awaiting review from another Center Admin.'
+                    : 'Ready for admin review before finalizing.'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!isSAdmin && (() => {
+                  const baseUrl =
+                    typeof window !== 'undefined'
+                      ? window.location.origin
+                      : 'https://iskcon-ponda-kitchen-erp.web.app';
+                  const waMessage = [
+                    '🙏 *Hare Krishna!*',
+                    '*15-Day Prasadam Menu — Approval Request*',
+                    '',
+                    `🏛️ *Center:* ${currentCenter?.name || 'ISKCON Center'}`,
+                    `📋 *Menu Plan:* ${activeMenuPlan.title}`,
+                    `📅 *Cycle:* ${formatDateDDMMYYYY(activeMenuPlan.startDate)} to ${formatDateDDMMYYYY(activeMenuPlan.endDate)}`,
+                    `👤 *Updated By:* ${currentUser.name}`,
+                    '⏳ *Status:* Pending Admin Approval',
+                    '',
+                    '_Please have another Center Admin review and approve this menu plan before it is finalized._',
+                    '',
+                    '🔗 *Review & Approve Menu:*',
+                    `${baseUrl}/menu-planner`,
+                    '',
+                    '🏠 *Open Kitchen ERP:*',
+                    `${baseUrl}/`,
+                  ].join('\n');
+
+                  return (
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(waMessage)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 rounded-xl font-semibold inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition"
+                      title="Send formatted approval request to Center Admins via WhatsApp"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Notify via WhatsApp</span>
+                    </a>
+                  );
+                })()}
+
+                {canApproveActiveMenu && (
+                  <>
+                    <button
+                      onClick={handleApprove}
+                      className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-xl font-bold shadow-sm transition"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Approve</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsRejectModalOpen(true)}
+                      className="flex items-center gap-1.5 border border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-3 py-1.5 rounded-xl font-bold transition"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Reject</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
