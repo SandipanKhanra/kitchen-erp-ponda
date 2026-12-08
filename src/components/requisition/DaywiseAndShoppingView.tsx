@@ -21,7 +21,10 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
+import { MealSlotKey } from '../../types/menu';
 import { Pagination } from '../common/Pagination';
+import { NumericInput } from '../common/NumericInput';
+import { ModalShell } from '../common/ModalShell';
 import { formatDateDDMMYYYY } from '../../utils/formatters';
 
 export const DaywiseAndShoppingView: React.FC = () => {
@@ -32,7 +35,9 @@ export const DaywiseAndShoppingView: React.FC = () => {
     requisitionSummary,
     recipeMap,
     stockMap,
-    confirmDayStockUsage,
+    programs,
+    confirmMealStockUsage,
+    revertMealStockUsage,
     revertDayStockUsage,
   } = useKitchen();
   const { showToast } = useToast();
@@ -56,8 +61,8 @@ export const DaywiseAndShoppingView: React.FC = () => {
 
   const activeSummary = useMemo(() => {
     if (scopeMode === 'single') return requisitionSummary;
-    return calculateMultiPlanRequirements(effectiveSelectedPlans, recipeMap, stockMap);
-  }, [scopeMode, requisitionSummary, effectiveSelectedPlans, recipeMap, stockMap]);
+    return calculateMultiPlanRequirements(effectiveSelectedPlans, recipeMap, stockMap, programs);
+  }, [scopeMode, requisitionSummary, effectiveSelectedPlans, recipeMap, stockMap, programs]);
 
   const toggleMultiPlanId = (planId: string) => {
     setSelectedPlanIds((prev) =>
@@ -67,23 +72,36 @@ export const DaywiseAndShoppingView: React.FC = () => {
     setDayPage(1);
   };
 
-  // Confirm Day Usage modal state
-  const [usageModalDay, setUsageModalDay] = useState<number | null>(null);
+  // Confirm Meal Usage modal state
+  const [usageModalTarget, setUsageModalTarget] = useState<{
+    dayNumber: number;
+    mealKey: MealSlotKey;
+    label: string;
+  } | null>(null);
   const [usageEdits, setUsageEdits] = useState<
     Array<{ ingredientId: string; name: string; unit: string; unitPrice: number; currentStock: number; actualQty: number }>
   >([]);
   const [isConfirmingUsage, setIsConfirmingUsage] = useState(false);
 
-  useModalClose(usageModalDay !== null, () => setUsageModalDay(null));
+  useModalClose(usageModalTarget !== null, () => setUsageModalTarget(null));
 
-  const openConfirmUsageModal = (dayNum: number) => {
+  const MEAL_SLOT_ORDER: Array<{ key: MealSlotKey; label: string }> = [
+    { key: 'breakfast', label: 'Breakfast' },
+    { key: 'brahmacariBreakfast', label: 'Ashram Breakfast' },
+    { key: 'lunch', label: 'Lunch' },
+    { key: 'brahmacariLunch', label: 'Ashram Lunch' },
+    { key: 'dinner', label: 'Dinner' },
+  ];
+
+  const openConfirmMealUsageModal = (dayNum: number, mealKey: MealSlotKey, label: string) => {
     const dayReq = activeSummary.dailyRequirements.find((d) => d.dayNumber === dayNum);
-    if (!dayReq || dayReq.ingredients.length === 0) {
-      showToast('No ingredients calculated for this day yet.', 'warning');
+    const mealReq = dayReq?.meals?.[mealKey];
+    if (!mealReq || mealReq.ingredients.length === 0) {
+      showToast(`No ingredients calculated for ${label} on Day ${dayNum} yet.`, 'warning');
       return;
     }
     setUsageEdits(
-      dayReq.ingredients.map((ing) => {
+      mealReq.ingredients.map((ing) => {
         const stock = stockMap.get(ing.ingredientId);
         return {
           ingredientId: ing.ingredientId,
@@ -95,28 +113,44 @@ export const DaywiseAndShoppingView: React.FC = () => {
         };
       })
     );
-    setUsageModalDay(dayNum);
+    setUsageModalTarget({ dayNumber: dayNum, mealKey, label });
   };
 
   const handleConfirmUsage = async () => {
-    if (usageModalDay === null) return;
+    if (!usageModalTarget) return;
     setIsConfirmingUsage(true);
     try {
-      await confirmDayStockUsage(
-        usageModalDay,
+      await confirmMealStockUsage(
+        usageModalTarget.dayNumber,
+        usageModalTarget.mealKey,
         usageEdits.map((u) => ({ ingredientId: u.ingredientId, actualQty: u.actualQty }))
       );
-      showToast(`Day ${usageModalDay} stock usage confirmed & deducted!`, 'success');
-      setUsageModalDay(null);
+      showToast(
+        `Day ${usageModalTarget.dayNumber} • ${usageModalTarget.label} stock usage confirmed & deducted!`,
+        'success'
+      );
+      setUsageModalTarget(null);
     } catch {
-      showToast('Failed to confirm day usage. Please try again.', 'error');
+      showToast('Failed to confirm meal stock usage. Please try again.', 'error');
     } finally {
       setIsConfirmingUsage(false);
     }
   };
 
+  const handleRevertMealUsage = async (dayNum: number, mealKey: MealSlotKey, label: string) => {
+    if (!window.confirm(`Revert stock deduction for Day ${dayNum} (${label})? Deducted quantities will be restored to stock.`)) {
+      return;
+    }
+    try {
+      await revertMealStockUsage(dayNum, mealKey);
+      showToast(`Reverted Day ${dayNum} (${label}) stock deduction.`, 'info');
+    } catch {
+      showToast('Failed to revert meal usage.', 'error');
+    }
+  };
+
   const handleRevertUsage = async (dayNum: number) => {
-    if (!window.confirm(`Revert stock deduction for Day ${dayNum}? All deducted quantities will be restored to stock.`)) {
+    if (!window.confirm(`Revert legacy full-day stock deduction for Day ${dayNum}? All deducted quantities will be restored to stock.`)) {
       return;
     }
     try {
@@ -551,7 +585,7 @@ export const DaywiseAndShoppingView: React.FC = () => {
                 {/* Day Header with Cost Summary and View Switcher */}
                 <div
                   onClick={() => setFocusedDayMobile(dayKey)}
-                  className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 dark:border-slate-700/80 pb-3 sm:pb-4 gap-3 cursor-pointer md:cursor-default"
+                  className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 dark:border-slate-700/80 pb-3 sm:pb-4 gap-3 cursor-pointer desk:cursor-default"
                 >
                   <div className="w-full sm:w-auto flex items-start justify-between gap-2">
                     <div>
@@ -568,13 +602,18 @@ export const DaywiseAndShoppingView: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-400 mt-1 flex items-center space-x-2">
+                      <div className="text-xs text-slate-400 mt-1 flex items-center flex-wrap gap-x-2 gap-y-0.5">
                         <span>{day.totalHeadcount} Total Meals Served</span>
+                        {day.programDinnerCount && day.programDinnerCount > 0 && (
+                          <span className="text-purple-600 dark:text-purple-400 font-semibold">
+                            (incl. +{day.programDinnerCount} Program: {day.programDinnerNames?.join(', ')})
+                          </span>
+                        )}
                         <span>&bull;</span>
                         <span>Avg ₹{(day.costPerPerson || 0).toFixed(2)} / meal portion</span>
                       </div>
                     </div>
-                    <div className="md:hidden flex items-center gap-2 flex-shrink-0">
+                    <div className="desk:hidden flex items-center gap-2 flex-shrink-0">
                       <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
                         ₹{day.dayTotalCost.toFixed(0)}
                       </span>
@@ -588,14 +627,14 @@ export const DaywiseAndShoppingView: React.FC = () => {
 
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className={`${isMobileExpanded ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end`}
+                    className={`${isMobileExpanded ? 'flex' : 'hidden desk:flex'} flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end`}
                   >
-                    {/* Confirm / Revert Day Stock Usage (available in Single Plan mode) */}
-                    {scopeMode === 'single' && (isDeducted ? (
+                    {/* Legacy full-day revert if previously confirmed before per-meal tracking */}
+                    {scopeMode === 'single' && isDeducted && (
                       <div className="flex items-center gap-1.5">
                         <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Stock Deducted</span>
+                          <span>Full Day Deducted</span>
                         </span>
                         <button
                           type="button"
@@ -607,20 +646,9 @@ export const DaywiseAndShoppingView: React.FC = () => {
                           <span>Revert</span>
                         </button>
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => openConfirmUsageModal(day.dayNumber)}
-                        disabled={day.ingredients.length === 0}
-                        className="h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 bg-gradient-to-b from-emerald-500 to-emerald-600 text-white border border-emerald-600/80 shadow-sm hover:brightness-105 disabled:opacity-40 transition cursor-pointer"
-                        title="Confirm & deduct actual kitchen usage from stock"
-                      >
-                        <PackageCheck className="w-3.5 h-3.5" />
-                        <span>Confirm Day Usage</span>
-                      </button>
-                    ))}
+                    )}
 
-                    {/* View Switcher: Per-Recipe Cost vs Consolidated All Items Cost */}
+                    {/* View Switcher: Per-Menu Cost vs Consolidated All Items Cost */}
                     <div className="flex bg-slate-100 dark:bg-slate-700/60 p-1 rounded-xl text-xs font-bold">
                       <button
                         onClick={() => setDayMode(day.dayNumber, 'recipes')}
@@ -630,7 +658,7 @@ export const DaywiseAndShoppingView: React.FC = () => {
                             : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
-                        Per-Recipe Cost ({day.recipes?.length || 0})
+                        Per-Menu Cost ({day.recipes?.length || 0})
                       </button>
                       <button
                         onClick={() => setDayMode(day.dayNumber, 'items')}
@@ -653,13 +681,76 @@ export const DaywiseAndShoppingView: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Mode 1: Per-Recipe Cost with Option to Expand Individual Item Costs */}
-                <div className={`${isMobileExpanded ? 'block' : 'hidden md:block'} space-y-4`}>
+                {/* Mode 1: Per-Menu Cost + Per-Meal Confirmation */}
+                <div className={`${isMobileExpanded ? 'block' : 'hidden desk:block'} space-y-4`}>
+                {scopeMode === 'single' && !isDeducted && (
+                  <div className="p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Meal-Wise Confirmation (Confirm each meal to deduct its stock)
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {MEAL_SLOT_ORDER.map(({ key, label }) => {
+                        const mealSummary = day.meals?.[key];
+                        const mealDeducted = Boolean(daySchedule?.mealStockDeductions?.[key]?.deducted);
+                        const hasDemand = Boolean(
+                          mealSummary && mealSummary.headcount > 0 && mealSummary.ingredients.length > 0
+                        );
+                        if (!hasDemand && !mealDeducted) return null;
+
+                        if (mealDeducted) {
+                          return (
+                            <div
+                              key={key}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>{label}: Deducted</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRevertMealUsage(day.dayNumber, key, label)}
+                                className="ml-1 px-1.5 py-0.5 rounded-lg bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:text-rose-600 text-[10px] font-bold inline-flex items-center gap-0.5 transition"
+                                title={`Revert stock deduction for ${label}`}
+                              >
+                                <RotateCcw className="w-2.5 h-2.5" />
+                                <span>Revert</span>
+                              </button>
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => openConfirmMealUsageModal(day.dayNumber, key, label)}
+                            className="h-8 px-3 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 bg-gradient-to-b from-emerald-500 to-emerald-600 text-white border border-emerald-600/80 shadow-sm hover:brightness-105 transition cursor-pointer"
+                            title={`Confirm & deduct stock used for ${label}`}
+                          >
+                            <PackageCheck className="w-3.5 h-3.5" />
+                            <span>
+                              Confirm {label} ({mealSummary?.headcount || 0} Pax)
+                            </span>
+                          </button>
+                        );
+                      })}
+                      {MEAL_SLOT_ORDER.every(({ key }) => {
+                        const mealSummary = day.meals?.[key];
+                        const mealDeducted = Boolean(daySchedule?.mealStockDeductions?.[key]?.deducted);
+                        return !mealDeducted && !(mealSummary && mealSummary.headcount > 0 && mealSummary.ingredients.length > 0);
+                      }) && (
+                        <span className="text-[11px] text-slate-400">
+                          Assign menus with headcount in the 15-Day Menu Planner to enable meal confirmation.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {currentMode === 'recipes' && (
                   <div className="space-y-3">
                     {(!day.recipes || day.recipes.length === 0) ? (
                       <div className="py-8 text-center text-slate-400 text-xs">
-                        No recipes assigned for Day {day.dayNumber}. Use the 15-Day Menu Planner to assign dishes.
+                        No menus assigned for Day {day.dayNumber}. Use the 15-Day Menu Planner to assign dishes.
                       </div>
                     ) : (
                       day.recipes.map((rec, rIdx) => {
@@ -708,7 +799,7 @@ export const DaywiseAndShoppingView: React.FC = () => {
                                 <button
                                   onClick={() => toggleRecipeExpand(recipeKey)}
                                   className="flex items-center space-x-1 px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 transition shadow-sm"
-                                  title="View individual ingredients and cost breakdown for this recipe"
+                                  title="View individual ingredients and cost breakdown for this menu"
                                 >
                                   <span>{isExpanded ? 'Hide Item Costs' : `View Item Costs (${rec.items.length})`}</span>
                                   {isExpanded ? (
@@ -825,35 +916,43 @@ export const DaywiseAndShoppingView: React.FC = () => {
         </div>
       )}
 
-      {/* Confirm Day Usage Modal */}
-      {usageModalDay !== null && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
-          onClick={() => setUsageModalDay(null)}
-        >
-          <div
-            className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 max-h-[88vh] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div>
-                <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                  Confirm Kitchen Usage — Day {usageModalDay}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Adjust actual quantities issued from store. Stock will be deducted at current Weighted Average Price.
-                </p>
+      {/* Confirm Meal Usage Modal */}
+      {usageModalTarget !== null && (
+        <ModalShell
+          title={`Confirm Kitchen Usage — Day ${usageModalTarget.dayNumber} (${usageModalTarget.label})`}
+          subtitle="Adjust actual quantities issued for this meal. Only this meal's stock will be deducted."
+          maxWidthClass="max-w-2xl"
+          onClose={() => setUsageModalTarget(null)}
+          footer={
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+              <span className="text-slate-500 dark:text-slate-400">
+                Total Issued Value:{' '}
+                <strong className="text-slate-900 dark:text-white">
+                  ₹{usageEdits.reduce((sum, r) => sum + r.actualQty * r.unitPrice, 0).toFixed(2)}
+                </strong>
+              </span>
+              <div className="flex flex-col-reverse sm:flex-row items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setUsageModalTarget(null)}
+                  className="w-full sm:w-auto modern-btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmUsage}
+                  disabled={isConfirmingUsage}
+                  className="w-full sm:w-auto modern-btn-primary bg-gradient-to-b from-emerald-500 to-emerald-600 border-emerald-600/80 text-white disabled:opacity-60"
+                >
+                  {isConfirmingUsage ? <LoadingSpinner size="xs" /> : <PackageCheck className="w-3.5 h-3.5" />}
+                  <span>{isConfirmingUsage ? 'Deducting...' : 'Confirm & Deduct Stock'}</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setUsageModalDay(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
-
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 pr-1">
+          }
+        >
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {usageEdits.map((row, idx) => {
                 const isShortfall = row.actualQty > row.currentStock;
                 return (
@@ -870,18 +969,18 @@ export const DaywiseAndShoppingView: React.FC = () => {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min="0"
-                        step={row.unit === 'piece' ? '1' : 'any'}
+                      <NumericInput
                         value={row.actualQty}
-                        onChange={(e) => {
-                          const val = Math.max(0, Number(e.target.value) || 0);
+                        allowDecimal={row.unit !== 'piece'}
+                        blankWhenZero={false}
+                        min={0}
+                        onChange={(val) => {
+                          const nextVal = row.unit === 'piece' ? Math.round(val) : val;
                           setUsageEdits((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, actualQty: val } : item))
+                            prev.map((item, i) => (i === idx ? { ...item, actualQty: nextVal } : item))
                           );
                         }}
-                        className="w-24 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 font-bold text-slate-900 dark:text-white text-right"
+                        className="w-28 sm:w-24 h-10 sm:h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 font-bold text-slate-900 dark:text-white text-right text-sm sm:text-xs"
                       />
                       <span className="w-10 text-slate-500 font-semibold">{row.unit}</span>
                     </div>
@@ -889,35 +988,7 @@ export const DaywiseAndShoppingView: React.FC = () => {
                 );
               })}
             </div>
-
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
-              <span className="text-slate-500 dark:text-slate-400">
-                Total Issued Value:{' '}
-                <strong className="text-slate-900 dark:text-white">
-                  ₹{usageEdits.reduce((sum, r) => sum + r.actualQty * r.unitPrice, 0).toFixed(2)}
-                </strong>
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setUsageModalDay(null)}
-                  className="modern-btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmUsage}
-                  disabled={isConfirmingUsage}
-                  className="modern-btn-primary bg-gradient-to-b from-emerald-500 to-emerald-600 border-emerald-600/80 text-white disabled:opacity-60"
-                >
-                  {isConfirmingUsage ? <LoadingSpinner size="xs" /> : <PackageCheck className="w-3.5 h-3.5" />}
-                  <span>{isConfirmingUsage ? 'Deducting...' : 'Confirm & Deduct Stock'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        </ModalShell>
       )}
     </div>
   );

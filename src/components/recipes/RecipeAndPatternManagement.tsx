@@ -3,10 +3,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useKitchen } from '../../context/KitchenContext';
 import { useToast } from '../../context/ToastContext';
 import { Plus, Trash2, Layers, Utensils, Sparkles, Check, Edit3, Search, History, Building2, ChevronDown } from 'lucide-react';
-import { Recipe, MenuPattern, Occasion, MealType, RecipeType, MeasurableIndex, PatternIntensity } from '../../types/recipe';
+import { Recipe, MenuPattern, Occasion, MealType, RecipeType, MeasurableIndex, PatternIntensity, MenuCategory } from '../../types/recipe';
 import { MEAL_TYPES, PATTERN_INTENSITY_BADGE } from '../../config/constants';
 import { Pagination } from '../common/Pagination';
-import { sanitizeNumericChange } from '../../utils/numberInput';
+import { NumericInput } from '../common/NumericInput';
+import { ModalShell } from '../common/ModalShell';
 import { useModalClose } from '../../hooks/useModalClose';
 import {
   computePersonsFromPortion,
@@ -16,7 +17,7 @@ import {
 } from '../../core/patternScaler';
 
 export const RecipeAndPatternManagement: React.FC = () => {
-  const { currentCenter, isAdmin, isSAdmin } = useAuth();
+  const { currentCenter } = useAuth();
   const { recipes, patterns, stockItems, saveRecipe, deleteRecipe, savePattern, deletePattern, addNewStockItem, openAuditModal } = useKitchen();
   const { showToast } = useToast();
 
@@ -37,6 +38,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
   const [mealType, setMealType] = useState<MealType>('Lunch');
   const [recipeType, setRecipeType] = useState<RecipeType>('Rice');
   const [isAshramSpecific, setIsAshramSpecific] = useState<boolean>(false);
+  const [recipeMenuCategory, setRecipeMenuCategory] = useState<MenuCategory>('General');
   const [measurableIndex, setMeasurableIndex] = useState<MeasurableIndex>('per person');
   const [baseYield, setBaseYield] = useState<number>(10);
   const [personsPerYield, setPersonsPerYield] = useState<number>(0);
@@ -53,6 +55,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
   const [patternName, setPatternName] = useState('');
   const [patternMealType, setPatternMealType] = useState<MealType>('Lunch');
   const [patternIntensity, setPatternIntensity] = useState<PatternIntensity>('Medium');
+  const [patternMenuCategory, setPatternMenuCategory] = useState<MenuCategory>('General');
   const [patternIntensityFilter, setPatternIntensityFilter] = useState<'All' | PatternIntensity>('All');
   const [selectedRecipeIds, setSelectedRecipeIds] = useState<string[]>([]);
   const [patternDesc, setPatternDesc] = useState('');
@@ -64,6 +67,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
     setMealType('Lunch');
     setRecipeType('Rice');
     setIsAshramSpecific(false);
+    setRecipeMenuCategory('General');
     setMeasurableIndex('per person');
     setBaseYield(10);
     setPersonsPerYield(0);
@@ -81,6 +85,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
     setMealType(rec.mealType);
     setRecipeType(rec.type);
     setIsAshramSpecific(Boolean(rec.isAshramSpecific || rec.type === 'Ashram'));
+    setRecipeMenuCategory(rec.menuCategory || 'General');
     setMeasurableIndex(rec.measurableIndex);
     setBaseYield(rec.baseYield);
     if (rec.measurableIndex !== 'per person') {
@@ -113,6 +118,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
     setPatternName('');
     setPatternMealType('Lunch');
     setPatternIntensity('Medium');
+    setPatternMenuCategory('General');
     setSelectedRecipeIds([]);
     setPatternDesc('');
     setIsPatternModalOpen(true);
@@ -123,6 +129,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
     setPatternName(pat.name);
     setPatternMealType(pat.mealType);
     setPatternIntensity(pat.intensity || 'Medium');
+    setPatternMenuCategory(pat.menuCategory || 'General');
     setSelectedRecipeIds([...pat.recipeIds]);
     setPatternDesc(pat.description || '');
     setIsPatternModalOpen(true);
@@ -154,7 +161,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
 
   const handleSaveRecipe = async () => {
     if (!recipeName.trim()) {
-      showToast('Please provide a Recipe Name.', 'warning');
+      showToast('Please provide a Menu Name.', 'warning');
       return;
     }
     if (!baseYield || baseYield <= 0) {
@@ -255,6 +262,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
         cookTimeMinutes: cookTime,
         description,
         isAshramSpecific: isAshramSpecific || recipeType === 'Ashram',
+        menuCategory: recipeMenuCategory,
         ingredients: resolvedIngredients,
         createdAt: existingRecipe?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -262,7 +270,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
 
       await saveRecipe(newRec);
       showToast(
-        editingRecipeId ? `Recipe "${newRec.name}" updated!` : `Recipe "${newRec.name}" saved!`,
+        editingRecipeId ? `Menu "${newRec.name}" updated!` : `Menu "${newRec.name}" saved!`,
         'success'
       );
       setIsRecipeModalOpen(false);
@@ -270,15 +278,28 @@ export const RecipeAndPatternManagement: React.FC = () => {
       setRecipeName('');
       setDescription('');
       setIsAshramSpecific(false);
+      setRecipeMenuCategory('General');
       setIngredientsList([]);
     } catch (err: any) {
-      showToast(err?.message || 'Failed to save recipe. Please try again.', 'error');
+      showToast(err?.message || 'Failed to save menu. Please try again.', 'error');
+    }
+  };
+
+  const handleDeleteRecipeItem = async (rec: Recipe) => {
+    if (!window.confirm(`Delete menu "${rec.name}"? Any patterns using it will also be updated.`)) {
+      return;
+    }
+    try {
+      await deleteRecipe(rec.id);
+      showToast(`Deleted menu "${rec.name}".`, 'info');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to delete menu.', 'error');
     }
   };
 
   const handleSavePattern = async () => {
     if (!patternName.trim() || selectedRecipeIds.length === 0) {
-      showToast('Please provide Pattern Name and select at least one recipe.', 'warning');
+      showToast('Please provide Pattern Name and select at least one menu.', 'warning');
       return;
     }
 
@@ -293,6 +314,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
         name: patternName.trim(),
         mealType: patternMealType,
         intensity: patternIntensity,
+        menuCategory: patternMenuCategory,
         recipeIds: selectedRecipeIds,
         description: patternDesc,
         createdAt: existingPattern?.createdAt || new Date().toISOString(),
@@ -356,7 +378,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
           <button
             onClick={() => openAuditModal('recipe')}
             className="modern-btn-secondary"
-            title="View recipe audit trail"
+            title="View menu audit trail"
           >
             <History className="w-3.5 h-3.5 text-purple-500" />
             <span>Audit History</span>
@@ -367,7 +389,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
             className="modern-btn-primary bg-gradient-to-b from-orange-500 to-orange-600 text-white"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{activeTab === 'recipes' ? 'Add Recipe' : 'Create Pattern'}</span>
+            <span>{activeTab === 'recipes' ? 'Add Menu' : 'Create Pattern'}</span>
           </button>
         </div>
       </div>
@@ -383,7 +405,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Recipes ({recipes.length})
+            Menus ({recipes.length})
           </button>
           <button
             onClick={() => setActiveTab('patterns')}
@@ -401,7 +423,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           <input
             type="text"
-            placeholder={`Search ${activeTab}...`}
+            placeholder={`Search ${activeTab === 'recipes' ? 'menus' : 'patterns'}...`}
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
@@ -413,13 +435,13 @@ export const RecipeAndPatternManagement: React.FC = () => {
         </div>
       </div>
 
-      {/* View 1: Recipes */}
+      {/* View 1: Menus */}
       {activeTab === 'recipes' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 desk:grid-cols-3 gap-4">
             {paginatedRecipes.length === 0 ? (
               <div className="col-span-full py-12 text-center text-slate-400 text-xs">
-                No recipes found matching your search.
+                No menus found matching your search.
               </div>
             ) : (
               paginatedRecipes.map((rec, idx) => {
@@ -429,7 +451,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 <div
                   key={rec.id}
                   onClick={() => setFocusedRecipeIdMobile(rec.id)}
-                  className="modern-card p-4 sm:p-5 rounded-2xl space-y-3 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer md:cursor-default"
+                  className="modern-card p-4 sm:p-5 rounded-2xl space-y-3 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer desk:cursor-default"
                 >
                   <div className="flex justify-between items-start gap-2">
                     <div>
@@ -450,6 +472,11 @@ export const RecipeAndPatternManagement: React.FC = () => {
                             🕉️ Ashram
                           </span>
                         )}
+                        {(rec.menuCategory || 'General') === 'Special' && (
+                          <span className="text-[9px] font-black uppercase bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800">
+                            Special Program
+                          </span>
+                        )}
                         <span className="text-[9px] font-bold text-slate-400 bg-slate-50 dark:bg-slate-900 px-1.5 py-0.5 rounded">
                           {rec.type}
                         </span>
@@ -467,19 +494,30 @@ export const RecipeAndPatternManagement: React.FC = () => {
                           openEditRecipeModal(rec);
                         }}
                         className="text-slate-400 hover:text-orange-500 p-1.5 rounded-lg hover:bg-orange-50 dark:hover:bg-orange-950/40 transition flex-shrink-0"
-                        title="Edit recipe"
+                        title="Edit menu"
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteRecipeItem(rec);
+                        }}
+                        className="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition flex-shrink-0"
+                        title="Delete menu"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                       <ChevronDown
-                        className={`w-4 h-4 text-slate-400 md:hidden transition-transform ${
+                        className={`w-4 h-4 text-slate-400 desk:hidden transition-transform ${
                           isMobileExpanded ? 'rotate-180 text-orange-500' : ''
                         }`}
                       />
                     </div>
                   </div>
 
-                  <div className={`${isMobileExpanded ? 'block' : 'hidden md:block'} space-y-3`}>
+                  <div className={`${isMobileExpanded ? 'block' : 'hidden desk:block'} space-y-3`}>
                   <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{rec.description}</p>
 
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 text-xs space-y-1.5">
@@ -535,7 +573,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
         </div>
       )}
 
-      {/* View 2: Patterns (Only Admin) */}
+      {/* View 2: Patterns */}
       {activeTab === 'patterns' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -570,11 +608,12 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 const isMobileExpanded =
                   focusedPatternIdMobile === pat.id || (focusedPatternIdMobile === null && idx === 0);
                 const patIntensity: PatternIntensity = pat.intensity || 'Medium';
+                const patMenuCat: MenuCategory = pat.menuCategory || 'General';
                 return (
                 <div
                   key={pat.id}
                   onClick={() => setFocusedPatternIdMobile(pat.id)}
-                  className="modern-card p-4 sm:p-5 rounded-2xl space-y-3 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer md:cursor-default"
+                  className="modern-card p-4 sm:p-5 rounded-2xl space-y-3 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer desk:cursor-default"
                 >
                   <div className="flex justify-between items-start gap-2">
                     <div>
@@ -586,6 +625,15 @@ export const RecipeAndPatternManagement: React.FC = () => {
                           className={`text-[10px] font-black uppercase px-2 py-0.5 rounded border ${PATTERN_INTENSITY_BADGE[patIntensity]}`}
                         >
                           {patIntensity}
+                        </span>
+                        <span
+                          className={`text-[10px] font-black uppercase px-2 py-0.5 rounded border ${
+                            patMenuCat === 'Special'
+                              ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+                              : 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                          }`}
+                        >
+                          {patMenuCat}
                         </span>
                       </div>
                       <h3 className="font-extrabold text-slate-900 dark:text-white text-base mt-1">
@@ -604,31 +652,33 @@ export const RecipeAndPatternManagement: React.FC = () => {
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
-                      {(isAdmin || isSAdmin) && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (window.confirm(`Delete pattern "${pat.name}"?`)) {
                             deletePattern(pat.id);
-                          }}
-                          className="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                          title="Delete pattern"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                            showToast(`Deleted pattern "${pat.name}".`, 'info');
+                          }
+                        }}
+                        className="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                        title="Delete pattern"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                       <ChevronDown
-                        className={`w-4 h-4 text-slate-400 md:hidden transition-transform ${
+                        className={`w-4 h-4 text-slate-400 desk:hidden transition-transform ${
                           isMobileExpanded ? 'rotate-180 text-orange-500' : ''
                         }`}
                       />
                     </div>
                   </div>
 
-                  <div className={`${isMobileExpanded ? 'block' : 'hidden md:block'} space-y-3`}>
+                  <div className={`${isMobileExpanded ? 'block' : 'hidden desk:block'} space-y-3`}>
                   <p className="text-xs text-slate-500 dark:text-slate-400">{pat.description}</p>
 
                   <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-700">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Contains Recipes:</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">Contains Menus:</span>
                     <div className="flex flex-wrap gap-1.5">
                       {pat.recipeIds.map((rId) => {
                         const r = recipes.find((item) => item.id === rId);
@@ -637,7 +687,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                             key={rId}
                             className="bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs px-2 py-1 rounded-lg font-medium"
                           >
-                            {r?.name || 'Recipe'}
+                            {r?.name || 'Menu'}
                           </span>
                         );
                       })}
@@ -664,29 +714,41 @@ export const RecipeAndPatternManagement: React.FC = () => {
         </div>
       )}
 
-      {/* Modal: Add / Edit Recipe */}
+      {/* Modal: Add / Edit Menu */}
       {isRecipeModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setIsRecipeModalOpen(false)}
+        <ModalShell
+          title={editingRecipeId ? 'Edit Menu' : 'Add New Menu'}
+          subtitle="Configure meal type, base yield, and ingredient quantities."
+          maxWidthClass="max-w-lg"
+          onClose={() => setIsRecipeModalOpen(false)}
+          footer={
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsRecipeModalOpen(false)}
+                className="w-full sm:w-auto px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveRecipe}
+                className="w-full sm:w-auto px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition"
+              >
+                {editingRecipeId ? 'Update Menu' : 'Save Menu'}
+              </button>
+            </div>
+          }
         >
-          <div
-            className="bg-white dark:bg-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4 max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-black text-slate-900 dark:text-white">
-              {editingRecipeId ? 'Edit Recipe' : 'Add New Recipe'}
-            </h3>
-
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3.5 text-xs">
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300">Recipe Name</label>
+                <label className="font-bold text-slate-700 dark:text-slate-300">Menu Name</label>
                 <input
                   type="text"
                   placeholder="e.g. Sabudana Kheer (Ekadashi)"
                   value={recipeName}
                   onChange={(e) => setRecipeName(e.target.value)}
-                  className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
                 />
               </div>
 
@@ -696,7 +758,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                   <select
                     value={occasion}
                     onChange={(e) => setOccasion(e.target.value as Occasion)}
-                    className="w-full h-9 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                    className="w-full h-10 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
                   >
                     <option value="Normal">Normal</option>
                     <option value="Ekadashi">Ekadashi</option>
@@ -709,7 +771,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                   <select
                     value={mealType}
                     onChange={(e) => setMealType(e.target.value as MealType)}
-                    className="w-full h-9 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                    className="w-full h-10 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
                   >
                     <option value="Breakfast">Breakfast</option>
                     <option value="Lunch">Lunch</option>
@@ -728,7 +790,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                       setRecipeType(val);
                       if (val === 'Ashram') setIsAshramSpecific(true);
                     }}
-                    className="w-full h-9 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                    className="w-full h-10 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
                   >
                     <option value="Ashram">🕉️ Ashram Special</option>
                     <option value="Rice">Rice</option>
@@ -746,21 +808,14 @@ export const RecipeAndPatternManagement: React.FC = () => {
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block">Base Yield &amp; Unit</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-1">
-                  <input
-                    type="number"
-                    min="0.1"
-                    step={measurableIndex === 'piece' || measurableIndex === 'per person' ? '1' : 'any'}
-                    value={baseYield === 0 ? '' : baseYield}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => {
-                      const allowDecimal = measurableIndex === 'kg' || measurableIndex === 'litre';
-                      const { numValue } = sanitizeNumericChange(e, allowDecimal);
-                      const nextYield = allowDecimal ? numValue : Math.round(numValue);
-                      setBaseYield(nextYield);
-                    }}
+                <div className="grid grid-cols-2 gap-2.5 mt-1">
+                  <NumericInput
+                    value={baseYield}
+                    allowDecimal={measurableIndex === 'kg' || measurableIndex === 'litre'}
+                    min={0}
+                    onChange={(nextYield) => setBaseYield(nextYield)}
                     placeholder="10"
-                    className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-semibold"
+                    className="w-full h-10 px-3 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white font-semibold text-sm sm:text-xs"
                   />
                   <select
                     value={measurableIndex}
@@ -771,7 +826,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                         setBaseYield(Math.max(1, Math.round(baseYield)));
                       }
                     }}
-                    className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-semibold"
+                    className="w-full h-10 px-3 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white font-semibold text-sm sm:text-xs"
                   >
                     <option value="per person">per person</option>
                     <option value="piece">piece</option>
@@ -790,30 +845,25 @@ export const RecipeAndPatternManagement: React.FC = () => {
                     portionUnit
                   );
                   return (
-                    <div className="mt-2.5 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="mt-2.5 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
                         <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
                           People Fed ({baseYield || 0} {measurableIndex})
                         </label>
-                        <input
-                          type="number"
-                          min="1"
-                          step="any"
-                          value={personsPerYield === 0 ? '' : personsPerYield}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => {
-                            const { numValue } = sanitizeNumericChange(e, true);
-                            setPersonsPerYield(numValue);
-                          }}
+                        <NumericInput
+                          value={personsPerYield}
+                          allowDecimal={true}
+                          min={0}
+                          onChange={setPersonsPerYield}
                           placeholder="e.g. 30"
-                          className="w-full h-9 mt-1 px-3 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white font-bold text-xs"
+                          className="w-full h-10 mt-1 px-3 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white font-bold text-sm sm:text-xs"
                         />
                       </div>
                       <div>
                         <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
                           Auto-Calculated Portion
                         </label>
-                        <div className="w-full h-9 mt-1 px-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 flex items-center justify-between text-xs font-extrabold text-emerald-800 dark:text-emerald-200">
+                        <div className="w-full h-10 mt-1 px-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 flex items-center justify-between text-xs font-extrabold text-emerald-800 dark:text-emerald-200">
                           <span>{portionPerPerson > 0 ? `${portionPerPerson} ${portionUnit}` : '—'}</span>
                           <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
                             per person
@@ -826,12 +876,12 @@ export const RecipeAndPatternManagement: React.FC = () => {
               </div>
 
               {/* Dedicated Ashram Recipe Toggle */}
-              <label className="flex items-center space-x-2 p-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 rounded-xl cursor-pointer">
+              <label className="flex items-center space-x-2.5 p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 rounded-xl cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isAshramSpecific || recipeType === 'Ashram'}
                   onChange={(e) => setIsAshramSpecific(e.target.checked)}
-                  className="rounded text-amber-600 focus:ring-amber-500"
+                  className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500"
                 />
                 <span className="font-bold text-amber-900 dark:text-amber-200 text-xs">
                   🕉️ Dedicated for Brahmacari Ashram (Weekly Rotation)
@@ -839,13 +889,13 @@ export const RecipeAndPatternManagement: React.FC = () => {
               </label>
 
               {/* Dynamic Ingredients List */}
-              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+              <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div className="flex justify-between items-center">
                   <span className="font-bold text-slate-700 dark:text-slate-300">Ingredients List</span>
                   <button
                     type="button"
                     onClick={handleAddIngredientToRecipe}
-                    className="px-3 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/50 dark:hover:bg-orange-900/50 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800 font-bold transition"
+                    className="px-3 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/50 dark:hover:bg-orange-900/50 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800 font-bold transition"
                   >
                     + Add Item
                   </button>
@@ -853,14 +903,17 @@ export const RecipeAndPatternManagement: React.FC = () => {
 
                 {ingredientsList.length === 0 && (
                   <p className="text-[11px] text-slate-400 italic py-1">
-                    Click "+ Add Item" to add ingredients to this recipe.
+                    Click &ldquo;+ Add Item&rdquo; to add ingredients to this menu.
                   </p>
                 )}
 
                 {ingredientsList.map((ing, idx) => (
-                  <div key={idx} className="flex gap-2 items-center flex-wrap sm:flex-nowrap">
+                  <div
+                    key={idx}
+                    className="p-2 sm:p-0 rounded-2xl sm:rounded-none bg-slate-50/80 sm:bg-transparent dark:bg-slate-800/40 sm:dark:bg-transparent border sm:border-0 border-slate-200/80 dark:border-slate-700/70 flex flex-col sm:flex-row gap-2 sm:items-center"
+                  >
                     {ing.ingredientId === '__custom__' ? (
-                      <div className="flex-1 min-w-[130px] flex items-center gap-1">
+                      <div className="flex-1 min-w-0 flex items-center gap-1.5">
                         <input
                           type="text"
                           placeholder="Ingredient name (e.g. Basmati Rice)"
@@ -870,7 +923,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                             copy[idx].customName = e.target.value;
                             setIngredientsList(copy);
                           }}
-                          className="w-full p-2 border border-orange-300 dark:border-orange-700 rounded-xl dark:bg-slate-900 dark:text-white text-xs"
+                          className="w-full h-10 sm:h-9 px-2.5 border border-orange-300 dark:border-orange-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
                         />
                         {stockItems.length > 0 && (
                           <button
@@ -881,7 +934,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                               copy[idx].customName = undefined;
                               setIngredientsList(copy);
                             }}
-                            className="text-[10px] font-bold text-slate-500 hover:text-orange-500 px-1.5"
+                            className="h-10 sm:h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-orange-500 flex-shrink-0"
                             title="Switch to existing stock item"
                           >
                             List
@@ -905,7 +958,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                           }
                           setIngredientsList(copy);
                         }}
-                        className="flex-1 min-w-[130px] p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white text-xs"
+                        className="w-full sm:flex-1 sm:min-w-[140px] h-10 sm:h-9 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
                       >
                         {stockItems.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -916,93 +969,119 @@ export const RecipeAndPatternManagement: React.FC = () => {
                       </select>
                     )}
 
-                    <input
-                      type="number"
-                      step={ing.unit === 'piece' ? '1' : 'any'}
-                      min="0"
-                      placeholder="0"
-                      value={ing.quantity === 0 ? '' : ing.quantity}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => {
-                        const isPiece = ing.unit === 'piece';
-                        const { numValue } = sanitizeNumericChange(e, !isPiece);
-                        const copy = [...ingredientsList];
-                        copy[idx].quantity = isPiece ? Math.round(numValue) : numValue;
-                        setIngredientsList(copy);
-                      }}
-                      className="w-20 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white text-xs font-semibold"
-                    />
+                    <div className="flex items-center gap-2">
+                      <NumericInput
+                        value={ing.quantity}
+                        allowDecimal={ing.unit !== 'piece'}
+                        min={0}
+                        onChange={(numValue) => {
+                          const isPiece = ing.unit === 'piece';
+                          const copy = [...ingredientsList];
+                          copy[idx].quantity = isPiece ? Math.round(numValue) : numValue;
+                          setIngredientsList(copy);
+                        }}
+                        placeholder="0"
+                        className="flex-1 sm:flex-none sm:w-20 h-10 sm:h-9 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs font-semibold"
+                      />
 
-                    {/* Choose measuring index individually whether kg, litre, g, ml, piece, etc. */}
-                    <select
-                      value={ing.unit || 'kg'}
-                      onChange={(e) => {
-                        const copy = [...ingredientsList];
-                        const chosenUnit = e.target.value;
-                        copy[idx].unit = chosenUnit;
-                        if (chosenUnit === 'piece' && copy[idx].quantity) {
-                          copy[idx].quantity = Math.round(copy[idx].quantity);
-                        }
-                        setIngredientsList(copy);
-                      }}
-                      className="w-24 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white text-xs font-bold cursor-pointer"
-                      title="Measuring index for this ingredient (kg, litre, etc.)"
-                    >
-                      <option value="kg">kg</option>
-                      <option value="g">g</option>
-                      <option value="litre">litre</option>
-                      <option value="ml">ml</option>
-                      <option value="piece">piece</option>
-                      <option value="cup">cup</option>
-                      <option value="tbsp">tbsp</option>
-                      <option value="tsp">tsp</option>
-                    </select>
+                      {/* Choose measuring index individually whether kg, litre, g, ml, piece, etc. */}
+                      <select
+                        value={ing.unit || 'kg'}
+                        onChange={(e) => {
+                          const copy = [...ingredientsList];
+                          const chosenUnit = e.target.value;
+                          copy[idx].unit = chosenUnit;
+                          if (chosenUnit === 'piece' && copy[idx].quantity) {
+                            copy[idx].quantity = Math.round(copy[idx].quantity);
+                          }
+                          setIngredientsList(copy);
+                        }}
+                        className="w-24 h-10 sm:h-9 px-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs font-bold cursor-pointer"
+                        title="Measuring index for this ingredient (kg, litre, etc.)"
+                      >
+                        <option value="kg">kg</option>
+                        <option value="g">g</option>
+                        <option value="litre">litre</option>
+                        <option value="ml">ml</option>
+                        <option value="piece">piece</option>
+                        <option value="cup">cup</option>
+                        <option value="tbsp">tbsp</option>
+                        <option value="tsp">tsp</option>
+                      </select>
 
-                    <button
-                      onClick={() => setIngredientsList(ingredientsList.filter((_, i) => i !== idx))}
-                      className="text-slate-400 hover:text-rose-500 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                      title="Remove ingredient"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => setIngredientsList(ingredientsList.filter((_, i) => i !== idx))}
+                        className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center text-slate-400 hover:text-rose-500 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 transition flex-shrink-0"
+                        title="Remove ingredient"
+                        aria-label="Remove ingredient"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
-                <button
-                  onClick={() => setIsRecipeModalOpen(false)}
-                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSaveRecipe}
-                  className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition"
-                >
-                  {editingRecipeId ? 'Update Recipe' : 'Save Recipe'}
-                </button>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Program Usage Category
+                </label>
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  {(['General', 'Special'] as const).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setRecipeMenuCategory(cat)}
+                      className={`py-2 rounded-lg font-bold transition ${
+                        recipeMenuCategory === cat
+                          ? cat === 'Special'
+                            ? 'bg-purple-600 text-white shadow-sm'
+                            : 'bg-orange-500 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-slate-400 mt-1">
+                  {recipeMenuCategory === 'Special'
+                    ? 'Reserved for Special Programs only.'
+                    : 'Used across regular meals & General Programs.'}
+                </p>
               </div>
             </div>
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Modal: Create / Edit Pattern */}
       {isPatternModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setIsPatternModalOpen(false)}
+        <ModalShell
+          title={editingPatternId ? 'Edit Menu Pattern' : 'Create Menu Pattern'}
+          subtitle="Group menus into a meal pattern with Light/Medium/Heavy intensity."
+          maxWidthClass="max-w-md"
+          onClose={() => setIsPatternModalOpen(false)}
+          footer={
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsPatternModalOpen(false)}
+                className="w-full sm:w-auto px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSavePattern}
+                className="w-full sm:w-auto px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition"
+              >
+                {editingPatternId ? 'Update Pattern' : 'Save Pattern'}
+              </button>
+            </div>
+          }
         >
-          <div
-            className="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-black text-slate-900 dark:text-white">
-              {editingPatternId ? 'Edit Menu Pattern' : 'Create Menu Pattern'}
-            </h3>
-
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3.5 text-xs">
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300">Pattern Name</label>
                 <input
@@ -1010,7 +1089,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                   placeholder="e.g. Pattern 1 - Jeera rice, dal, mix-veg, sweet rice"
                   value={patternName}
                   onChange={(e) => setPatternName(e.target.value)}
-                  className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
                 />
               </div>
 
@@ -1020,7 +1099,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                   <select
                     value={patternMealType}
                     onChange={(e) => setPatternMealType(e.target.value as MealType)}
-                    className="w-full h-9 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-semibold"
+                    className="w-full h-10 mt-1 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white font-semibold text-sm sm:text-xs"
                   >
                     <option value="Breakfast">Breakfast</option>
                     <option value="Lunch">Lunch</option>
@@ -1029,8 +1108,8 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block">Pattern Category</label>
-                  <div className="grid grid-cols-3 gap-1 mt-1 p-0.5 h-9 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block">Pattern Intensity</label>
+                  <div className="grid grid-cols-3 gap-1 mt-1 p-0.5 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                     {(['Light', 'Medium', 'Heavy'] as const).map((level) => (
                       <button
                         key={level}
@@ -1039,7 +1118,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                         className={`rounded-lg font-bold text-[11px] transition ${
                           patternIntensity === level
                             ? 'bg-orange-500 text-white shadow-sm'
-                            : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700'
                         }`}
                       >
                         {level}
@@ -1050,41 +1129,81 @@ export const RecipeAndPatternManagement: React.FC = () => {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300">Select Recipes</label>
-                <div className="mt-1 max-h-40 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl p-2 space-y-1">
-                  {recipes.map((r) => (
-                    <label key={r.id} className="flex items-center space-x-2 p-1 hover:bg-slate-50 dark:hover:bg-slate-700 rounded cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={selectedRecipeIds.includes(r.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) setSelectedRecipeIds([...selectedRecipeIds, r.id]);
-                          else setSelectedRecipeIds(selectedRecipeIds.filter((id) => id !== r.id));
-                        }}
-                      />
-                      <span className="text-slate-800 dark:text-white">{r.name}</span>
-                    </label>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Program Category
+                </label>
+                <div className="grid grid-cols-2 gap-1.5 p-0.5 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  {(['General', 'Special'] as const).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        setPatternMenuCategory(cat);
+                        setSelectedRecipeIds((prev) =>
+                          prev.filter((id) => {
+                            const r = recipes.find((item) => item.id === id);
+                            const rCat = r?.menuCategory || 'General';
+                            return cat === 'Special' ? rCat === 'Special' : rCat !== 'Special';
+                          })
+                        );
+                      }}
+                      className={`rounded-lg font-bold text-[11px] transition ${
+                        patternMenuCategory === cat
+                          ? cat === 'Special'
+                            ? 'bg-purple-600 text-white shadow-sm'
+                            : 'bg-orange-500 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {cat}
+                    </button>
                   ))}
                 </div>
+                <p className="text-[10px] text-slate-400 mt-1">
+                  {patternMenuCategory === 'Special'
+                    ? 'Only Special category menus can be added to a Special pattern.'
+                    : 'Uses all non-Special menus.'}
+                </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
-                <button
-                  onClick={() => setIsPatternModalOpen(false)}
-                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSavePattern}
-                  className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition"
-                >
-                  {editingPatternId ? 'Update Pattern' : 'Save Pattern'}
-                </button>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300">
+                  Select Menus ({patternMenuCategory})
+                </label>
+                <div className="mt-1 max-h-48 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl p-2 space-y-1 bg-slate-50/50 dark:bg-slate-800/40">
+                  {(() => {
+                    const eligibleMenus = recipes.filter((r) => {
+                      const rCat = r.menuCategory || 'General';
+                      return patternMenuCategory === 'Special' ? rCat === 'Special' : rCat !== 'Special';
+                    });
+                    if (eligibleMenus.length === 0) {
+                      return (
+                        <div className="py-4 text-center text-[11px] text-slate-400">
+                          {patternMenuCategory === 'Special'
+                            ? 'No Special category menus found. Add a Special menu first.'
+                            : 'No General menus available.'}
+                        </div>
+                      );
+                    }
+                    return eligibleMenus.map((r) => (
+                      <label key={r.id} className="flex items-center space-x-2.5 p-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-lg cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedRecipeIds.includes(r.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) setSelectedRecipeIds([...selectedRecipeIds, r.id]);
+                            else setSelectedRecipeIds(selectedRecipeIds.filter((id) => id !== r.id));
+                          }}
+                          className="w-4 h-4 rounded text-orange-500"
+                        />
+                        <span className="text-slate-800 dark:text-white">{r.name}</span>
+                      </label>
+                    ));
+                  })()}
+                </div>
               </div>
             </div>
-          </div>
-        </div>
+        </ModalShell>
       )}
     </div>
   );

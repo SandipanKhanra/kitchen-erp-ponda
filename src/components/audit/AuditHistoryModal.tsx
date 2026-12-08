@@ -117,19 +117,43 @@ export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
         };
       case 'RECIPE_CREATE':
         return {
-          label: 'Recipe Created',
+          label: 'Menu Created',
           classes: 'bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 border-purple-200 dark:border-purple-800',
           icon: Layers,
         };
       case 'RECIPE_UPDATE':
         return {
-          label: 'Recipe Updated',
+          label: 'Menu Updated',
           classes: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
           icon: Layers,
         };
       case 'RECIPE_DELETE':
         return {
-          label: 'Recipe Deleted',
+          label: 'Menu Deleted',
+          classes: 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+          icon: AlertTriangle,
+        };
+      case 'PATTERN_DELETE':
+        return {
+          label: 'Pattern Deleted',
+          classes: 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+          icon: AlertTriangle,
+        };
+      case 'PROGRAM_CREATE':
+        return {
+          label: 'Program Added',
+          classes: 'bg-sky-100 text-sky-700 dark:bg-sky-950/80 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+          icon: Calendar,
+        };
+      case 'PROGRAM_UPDATE':
+        return {
+          label: 'Program Updated',
+          classes: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
+          icon: Calendar,
+        };
+      case 'PROGRAM_DELETE':
+        return {
+          label: 'Program Deleted',
           classes: 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border-rose-200 dark:border-rose-800',
           icon: AlertTriangle,
         };
@@ -202,7 +226,7 @@ export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Center-specific revision history for stock adjustments, weighted average purchases, recipe additions, and Maker-Checker menu approvals.
+                Center-specific revision history for stock adjustments, weighted average purchases, menu &amp; pattern updates, and Maker-Checker approvals.
               </p>
             </div>
           </div>
@@ -283,7 +307,7 @@ export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Recipes ({counts.recipe})</span>
+              <span>Menus &amp; Patterns ({counts.recipe})</span>
             </button>
           </div>
 

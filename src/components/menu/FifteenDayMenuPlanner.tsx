@@ -27,9 +27,11 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { MealType, Recipe, MenuPattern, Occasion, PatternIntensity } from '../../types/recipe';
-import { PATTERN_INTENSITY_BADGE } from '../../config/constants';
+import { PATTERN_INTENSITY_BADGE, DEFAULT_MEAL_HEADCOUNTS } from '../../config/constants';
+import { getProgramSummaryByMealForDate } from '../../types/program';
 import { FifteenDayMenuPlan } from '../../types/menu';
-import { sanitizeNumericChange } from '../../utils/numberInput';
+import { NumericInput } from '../common/NumericInput';
+import { ModalShell } from '../common/ModalShell';
 import { generateAshramWeeklyRotation, generateFull15DayMenuFromStartDate, formatDateISO, addDaysISO } from '../../core/rotationEngine';
 import {
   MAX_ADVANCE_PLANS,
@@ -93,6 +95,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     recipes,
     recipeMap,
     patterns,
+    programs,
     stockItems,
   } = useKitchen();
 
@@ -213,12 +216,22 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     dayNumber: selectedDay,
     date: formatDateISO(new Date()),
     isEkadashi: false,
-    breakfast: { recipeIds: [], headcount: 100 },
-    brahmacariBreakfast: { recipeIds: [], headcount: 20 },
-    lunch: { recipeIds: [], headcount: 150 },
-    brahmacariLunch: { recipeIds: [], headcount: 20 },
-    dinner: { recipeIds: [], headcount: 110 },
+    breakfast: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.breakfast },
+    brahmacariBreakfast: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast },
+    lunch: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.lunch },
+    brahmacariLunch: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch },
+    dinner: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.dinner },
   };
+
+  const activeDayProgramsByMeal = useMemo(
+    () => getProgramSummaryByMealForDate(programs, activeDay.date),
+    [programs, activeDay.date]
+  );
+
+  const modalMealProgramSummary =
+    addDishModalMeal === 'breakfast' || addDishModalMeal === 'lunch' || addDishModalMeal === 'dinner'
+      ? activeDayProgramsByMeal[addDishModalMeal]
+      : null;
 
   const applyMenuDraft = (updatedPlan: FifteenDayMenuPlan) => {
     saveMenuPlan(updatedPlan, { recordAudit: false });
@@ -267,6 +280,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
         stockItems,
         allPlans: menuPlans,
         previousCyclePlan,
+        programs,
       }
     );
     const updatedWithTitle: FifteenDayMenuPlan = {
@@ -394,9 +408,9 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     showToast('Menu plan marked as Rejected.', 'info');
   };
 
-  // Remove a single recipe from meal slot
+  // Remove a single menu from meal slot
   const handleRemoveRecipeFromMeal = (mealKey: MealSlotKey, recipeId: string) => {
-    const slot = activeDay[mealKey] || { recipeIds: [], headcount: 20 };
+    const slot = activeDay[mealKey] || { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS[mealKey] };
     const updatedPlan: FifteenDayMenuPlan = {
       ...activeMenuPlan,
       days: {
@@ -413,9 +427,9 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     applyMenuDraft(updatedPlan);
   };
 
-  // Add a recipe to meal slot
+  // Add a menu to meal slot
   const handleAddRecipeToMeal = (mealKey: MealSlotKey, recipeId: string) => {
-    const slot = activeDay[mealKey] || { recipeIds: [], headcount: 20 };
+    const slot = activeDay[mealKey] || { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS[mealKey] };
     if ((slot.recipeIds || []).includes(recipeId)) return;
 
     const updatedPlan: FifteenDayMenuPlan = {
@@ -436,7 +450,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
 
   // Apply a predefined pattern to meal slot
   const handleApplyPatternToMeal = (mealKey: MealSlotKey, pattern: MenuPattern) => {
-    const slot = activeDay[mealKey] || { recipeIds: [], headcount: 20 };
+    const slot = activeDay[mealKey] || { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS[mealKey] };
     const combinedIds = Array.from(new Set([...(slot.recipeIds || []), ...pattern.recipeIds]));
 
     const updatedPlan: FifteenDayMenuPlan = {
@@ -534,7 +548,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
   const handleAutoRotateAshram = () => {
     const ashramRecipes = recipes.filter((r) => r.type === 'Ashram' || r.isAshramSpecific);
     if (ashramRecipes.length === 0) {
-      showToast('No Ashram recipes found. Please add Ashram recipes in the Menu Patterns tab first.', 'warning');
+      showToast('No Ashram menus found. Please add Ashram menus in the Menu Patterns tab first.', 'warning');
       return;
     }
 
@@ -555,20 +569,20 @@ export const FifteenDayMenuPlanner: React.FC = () => {
         dayNumber: d,
         date: formatDateISO(new Date()),
         isEkadashi: false,
-        breakfast: { recipeIds: [], headcount: 100 },
-        lunch: { recipeIds: [], headcount: 150 },
-        dinner: { recipeIds: [], headcount: 110 },
+        breakfast: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.breakfast },
+        lunch: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.lunch },
+        dinner: { recipeIds: [], headcount: DEFAULT_MEAL_HEADCOUNTS.dinner },
       };
 
       updatedDays[d] = {
         ...existing,
         brahmacariBreakfast: {
           recipeIds: rotation[d]?.breakfastRecipeIds || [],
-          headcount: existing.brahmacariBreakfast?.headcount ?? 20,
+          headcount: existing.brahmacariBreakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast,
         },
         brahmacariLunch: {
           recipeIds: rotation[d]?.lunchRecipeIds || [],
-          headcount: existing.brahmacariLunch?.headcount ?? 20,
+          headcount: existing.brahmacariLunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch,
         },
       };
     }
@@ -583,9 +597,17 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     showToast('Applied 7-day weekly rotation for Brahmacari Ashram meals! Click "Update" to save.', 'info');
   };
 
-  // Filter and rank recipes for Add Dish dialog (prioritizing existing stock + non-repetition)
+  // Filter and rank menus for Add Menu dialog (prioritizing existing stock + non-repetition + Program category)
   const filteredModalRecipes = useMemo(() => {
+    const requiresSpecialMeal = Boolean(modalMealProgramSummary?.hasSpecialProgram);
+
     return recipes.filter((r) => {
+      const cat = r.menuCategory || 'General';
+      if (requiresSpecialMeal) {
+        if (cat !== 'Special') return false;
+      } else {
+        if (cat === 'Special') return false;
+      }
       if (dishOccasionFilter === 'Ashram') {
         if (r.type !== 'Ashram' && !r.isAshramSpecific) return false;
       } else if (dishOccasionFilter !== 'all' && r.occasion !== dishOccasionFilter) {
@@ -601,7 +623,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       }
       return true;
     });
-  }, [recipes, dishOccasionFilter, dishSearch]);
+  }, [recipes, dishOccasionFilter, dishSearch, modalMealProgramSummary?.hasSpecialProgram]);
 
   const previousCyclePlanForActive = useMemo(
     () => findPreviousCyclePlan(activeMenuPlan.startDate, menuPlans, activeMenuPlan.id),
@@ -610,9 +632,9 @@ export const FifteenDayMenuPlanner: React.FC = () => {
 
   const rankedModalRecipes: RankedRecipeSuggestion[] = useMemo(() => {
     if (!addDishModalMeal || filteredModalRecipes.length === 0) return [];
-    const slotHeadcount =
-      activeDay[addDishModalMeal]?.headcount ||
-      (addDishModalMeal.startsWith('brahmacari') ? 20 : 100);
+    const baseHeadcount =
+      activeDay[addDishModalMeal]?.headcount ?? DEFAULT_MEAL_HEADCOUNTS[addDishModalMeal];
+    const slotHeadcount = baseHeadcount + (modalMealProgramSummary?.extraCount || 0);
 
     const ranked = rankRecipesForSlot({
       candidates: filteredModalRecipes,
@@ -624,6 +646,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       headcount: slotHeadcount,
       stockItems,
       allPlans: menuPlans,
+      programs,
     });
 
     if (smartStockSort) return ranked;
@@ -641,14 +664,16 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     activeDay,
     stockItems,
     menuPlans,
+    programs,
+    modalMealProgramSummary?.extraCount,
     smartStockSort,
   ]);
 
   const rankedModalPatterns: RankedPatternSuggestion[] = useMemo(() => {
     if (!addDishModalMeal || patterns.length === 0) return [];
-    const slotHeadcount =
-      activeDay[addDishModalMeal]?.headcount ||
-      (addDishModalMeal.startsWith('brahmacari') ? 20 : 100);
+    const baseHeadcount =
+      activeDay[addDishModalMeal]?.headcount ?? DEFAULT_MEAL_HEADCOUNTS[addDishModalMeal];
+    const slotHeadcount = baseHeadcount + (modalMealProgramSummary?.extraCount || 0);
 
     return rankPatternsForSlot({
       patterns,
@@ -661,6 +686,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       stockItems,
       allPlans: menuPlans,
       intensityFilter: patternIntensityFilter,
+      programs,
     });
   }, [
     addDishModalMeal,
@@ -672,6 +698,8 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     activeDay,
     stockItems,
     menuPlans,
+    programs,
+    modalMealProgramSummary?.extraCount,
     patternIntensityFilter,
   ]);
 
@@ -715,6 +743,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       stockItems,
       allPlans: menuPlans,
       previousCyclePlan: previousCyclePlanForActive,
+      programs,
     });
 
     if (result.applied.length === 0) {
@@ -785,7 +814,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
           onClick={() =>
             setFocusedTopSectionMobile((prev) => (prev === 'schedule' ? null : 'schedule'))
           }
-          className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 cursor-pointer md:cursor-default"
+          className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 cursor-pointer desk:cursor-default"
         >
           <div className="w-full sm:w-auto flex items-start justify-between gap-2">
             <div>
@@ -819,7 +848,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
             </div>
 
             <ChevronDown
-              className={`w-4 h-4 text-slate-400 md:hidden flex-shrink-0 mt-1 transition-transform ${
+              className={`w-4 h-4 text-slate-400 desk:hidden flex-shrink-0 mt-1 transition-transform ${
                 isScheduleOpenMobile ? 'rotate-180 text-orange-500' : ''
               }`}
             />
@@ -827,7 +856,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
 
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`${isScheduleOpenMobile ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-2 text-xs w-full sm:w-auto justify-end`}
+            className={`${isScheduleOpenMobile ? 'flex' : 'hidden desk:flex'} flex-wrap items-center gap-2 text-xs w-full sm:w-auto justify-end`}
           >
             {pastPlans.length > 0 && (
               <button
@@ -855,8 +884,8 @@ export const FifteenDayMenuPlanner: React.FC = () => {
           </div>
         </div>
 
-        {/* Visual 3-Month Horizon Timeline Strip + Scrollable Plan Cards (auto-collapsed on mobile when out of focus) */}
-        <div className={`${isScheduleOpenMobile ? 'block' : 'hidden md:block'} space-y-4`}>
+        {/* Visual 3-Month Horizon Timeline Strip + Scrollable Plan Cards (auto-collapsed on mobile/tablet when out of focus) */}
+        <div className={`${isScheduleOpenMobile ? 'block' : 'hidden desk:block'} space-y-4`}>
         <div className="bg-slate-50/90 dark:bg-slate-900/60 rounded-2xl p-3 border border-slate-200/80 dark:border-slate-700/70 space-y-1.5">
           <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400">
             <span>3-Month Occupancy Timeline (Click a block to switch)</span>
@@ -1014,13 +1043,13 @@ export const FifteenDayMenuPlanner: React.FC = () => {
             : 'modern-card'
         }`}
       >
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <div className="w-full lg:w-auto">
+        <div className="flex flex-col desk:flex-row justify-between items-start desk:items-center gap-4">
+          <div className="w-full desk:w-auto">
             <div
               onClick={() =>
                 setFocusedTopSectionMobile((prev) => (prev === 'banner' ? null : 'banner'))
               }
-              className="flex items-center justify-between gap-2 cursor-pointer md:cursor-default"
+              className="flex items-center justify-between gap-2 cursor-pointer desk:cursor-default"
             >
               <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                 <span
@@ -1041,13 +1070,13 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                 </h2>
               </div>
               <ChevronDown
-                className={`w-4 h-4 text-slate-400 md:hidden flex-shrink-0 transition-transform ${
+                className={`w-4 h-4 text-slate-400 desk:hidden flex-shrink-0 transition-transform ${
                   isBannerOpenMobile ? 'rotate-180 text-orange-500' : ''
                 }`}
               />
             </div>
 
-            <div className={`${isBannerOpenMobile ? 'block' : 'hidden md:block'}`}>
+            <div className={`${isBannerOpenMobile ? 'block' : 'hidden desk:block'}`}>
             <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 flex flex-wrap gap-2 items-center">
               <span>
                 Created by: <strong>{activeMenuPlan.createdByName || 'Pending Update'}</strong>
@@ -1128,7 +1157,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
           </div>
 
           {/* Maker-Checker Action Buttons & Audit Trail */}
-          <div className={`${isBannerOpenMobile ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-2 text-xs`}>
+          <div className={`${isBannerOpenMobile ? 'flex' : 'hidden desk:flex'} flex-wrap items-center gap-2 text-xs`}>
             {/* Update button: hidden for regular users when menu is approved */}
             {!isLockedForUser && (
             <button
@@ -1406,10 +1435,11 @@ export const FifteenDayMenuPlanner: React.FC = () => {
         </div>
 
         {/* 3 Meals: Breakfast, Lunch, Dinner */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 desk:grid-cols-3 gap-6">
           {(['breakfast', 'lunch', 'dinner'] as const).map((mealKey) => {
             const slot = activeDay[mealKey];
             const title = mealKey.toUpperCase();
+            const mealLabel = mealKey.charAt(0).toUpperCase() + mealKey.slice(1);
             const ashramSlotKey =
               mealKey === 'breakfast'
                 ? 'brahmacariBreakfast'
@@ -1417,8 +1447,14 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                 ? 'brahmacariLunch'
                 : null;
             const ashramSlot = ashramSlotKey
-              ? activeDay[ashramSlotKey] || { recipeIds: [], headcount: 20 }
+              ? activeDay[ashramSlotKey] || {
+                  recipeIds: [],
+                  headcount: DEFAULT_MEAL_HEADCOUNTS[ashramSlotKey],
+                }
               : null;
+            const mealProgramSummary = activeDayProgramsByMeal[mealKey];
+            const mealProgramCount = mealProgramSummary.extraCount;
+            const totalSlotHeadcount = (slot.headcount || 0) + mealProgramCount;
 
             const isMealFocusedMobile = focusedMealMobile === mealKey;
 
@@ -1428,52 +1464,58 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                 className="bg-slate-50/70 dark:bg-slate-900/50 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4 flex flex-col justify-between"
               >
                 <div className="space-y-4">
-                  {/* Meal Header & Pax (clickable on mobile to focus & auto-collapse other meals) */}
+                  {/* Meal Header & Pax (clickable on mobile/tablet to focus & auto-collapse other meals) */}
                   <div
                     onClick={() => {
                       setFocusedMealMobile(mealKey);
                       setFocusedTopSectionMobile(null);
                     }}
-                    className="flex justify-between items-center cursor-pointer md:cursor-default"
+                    className="flex justify-between items-center cursor-pointer desk:cursor-default"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-xs font-extrabold uppercase tracking-wider text-orange-600 dark:text-orange-400">
                         General {title}
                       </span>
                       {!isMealFocusedMobile && (
-                        <span className="md:hidden text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                        <span className="desk:hidden text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
                           &bull; {slot.recipeIds.length} dish{slot.recipeIds.length === 1 ? '' : 'es'}
                         </span>
                       )}
                     </div>
                     <div className="flex items-center space-x-1.5 text-xs flex-shrink-0">
                       <Users className="w-3.5 h-3.5 text-slate-400" />
-                      <span className="font-bold text-slate-800 dark:text-white">{slot.headcount} Pax</span>
+                      <span className="font-bold text-slate-800 dark:text-white">
+                        {totalSlotHeadcount} Pax
+                      </span>
                       <ChevronDown
-                        className={`w-4 h-4 text-slate-400 md:hidden transition-transform ${
+                        className={`w-4 h-4 text-slate-400 desk:hidden transition-transform ${
                           isMealFocusedMobile ? 'rotate-180 text-orange-500' : ''
                         }`}
                       />
                     </div>
                   </div>
 
-                  {/* Meal Body (auto-collapsed on mobile when another meal is focused) */}
-                  <div className={`${isMealFocusedMobile ? 'block' : 'hidden md:block'} space-y-4`}>
+                  {/* Meal Body (auto-collapsed on mobile/tablet when another meal is focused) */}
+                  <div className={`${isMealFocusedMobile ? 'block' : 'hidden desk:block'} space-y-4`}>
 
                   {/* Headcount Input */}
                   <div>
-                    <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
-                      Headcount for General {title}
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
+                    <div className="flex items-center justify-between gap-1">
+                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
+                        Headcount for General {title}
+                      </label>
+                      {mealProgramCount > 0 && (
+                        <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400">
+                          +{mealProgramCount} Program = {totalSlotHeadcount} Total
+                        </span>
+                      )}
+                    </div>
+                    <NumericInput
+                      min={0}
                       placeholder="0"
                       disabled={isLockedForUser}
-                      value={slot.headcount === 0 ? '' : slot.headcount}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => {
-                        const { numValue } = sanitizeNumericChange(e, false);
+                      value={slot.headcount}
+                      onChange={(numValue) => {
                         const updatedPlan = {
                           ...activeMenuPlan,
                           days: {
@@ -1501,7 +1543,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                     <div className="space-y-2">
                       {slot.recipeIds.length === 0 ? (
                         <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
-                          No dishes assigned yet.
+                          No menus assigned yet.
                         </div>
                       ) : (
                         slot.recipeIds.map((rId) => {
@@ -1520,7 +1562,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                             >
                               <div className="min-w-0 flex-1 mr-2">
                                 <div className="font-bold text-slate-900 dark:text-white truncate">
-                                  {recipe?.name || 'Recipe'}
+                                  {recipe?.name || 'Menu'}
                                 </div>
                                 <div className="text-[10px] text-slate-400 flex items-center space-x-1.5 flex-wrap">
                                   <span
@@ -1589,6 +1631,56 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                   </div>
                   )}
 
+                  {/* Active Programs Scheduled on this Weekday & Meal */}
+                  {mealProgramSummary.programs.length > 0 && (
+                    <div className="pt-3 mt-2 border-t border-dashed border-purple-300 dark:border-purple-800/80 bg-purple-50/70 dark:bg-purple-950/30 rounded-2xl p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-purple-800 dark:text-purple-300">
+                          {mealLabel} Program(s) Shared Menu
+                        </span>
+                        <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300">
+                          +{mealProgramSummary.extraCount} Pax
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {mealProgramSummary.programs.map((prog) => (
+                          <div
+                            key={prog.id}
+                            className="bg-white/90 dark:bg-slate-800/90 px-2.5 py-2 rounded-xl border border-purple-200/80 dark:border-purple-900/60 flex items-center justify-between gap-2 text-[11px]"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-white truncate">
+                                {prog.name}
+                              </div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                {prog.coordinatorName} &bull; {prog.coordinatorNumber}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 flex-shrink-0">
+                              <span
+                                className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
+                                  prog.category === 'Special'
+                                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300'
+                                    : 'bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300'
+                                }`}
+                              >
+                                {prog.category}
+                              </span>
+                              <span className="font-bold text-slate-700 dark:text-slate-200">
+                                {prog.count} Pax
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {mealProgramSummary.hasSpecialProgram && (
+                        <div className="text-[10px] font-semibold text-purple-700 dark:text-purple-300">
+                          Special Program active: only Special category menus &amp; patterns are allowed for {mealLabel}.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Dedicated Brahmacari Ashram Section for Breakfast & Lunch */}
                   {ashramSlotKey && ashramSlot && (
                     <div className="pt-4 mt-3 border-t-2 border-dashed border-amber-300 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/30 rounded-2xl p-3.5 space-y-3">
@@ -1610,15 +1702,12 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                         <label className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase">
                           Ashram Headcount (Pax)
                         </label>
-                        <input
-                          type="number"
-                          min="0"
+                        <NumericInput
+                          min={0}
                           placeholder="0"
                           disabled={isLockedForUser}
-                          value={ashramSlot.headcount === 0 ? '' : ashramSlot.headcount}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => {
-                            const { numValue } = sanitizeNumericChange(e, false);
+                          value={ashramSlot.headcount}
+                          onChange={(numValue) => {
                             const updatedPlan = {
                               ...activeMenuPlan,
                               days: {
@@ -1747,39 +1836,43 @@ export const FifteenDayMenuPlanner: React.FC = () => {
 
       {/* Interactive Dish Picker & Pattern Loader Modal */}
       {addDishModalMeal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-md overflow-y-auto animate-fade-in"
-          onClick={() => setAddDishModalMeal(null)}
-        >
-          <div
-            className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 my-auto max-h-[85vh] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div>
-                <div className="flex items-center space-x-2">
-                  <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                    Add Dishes: Day {selectedDay} — {getMealSlotTitle(addDishModalMeal)}
-                  </h3>
-                  {activeDay.isEkadashi && (
-                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300 border border-purple-300">
-                      ✨ Ekadashi Day
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Choose individual Vaishnava recipes or load a pre-set meal pattern into this slot.
-                </p>
-              </div>
-
+        <ModalShell
+          title={
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                Add Menus: Day {selectedDay} — {getMealSlotTitle(addDishModalMeal)}
+              </span>
+              {activeDay.isEkadashi && (
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300 border border-purple-300">
+                  ✨ Ekadashi Day
+                </span>
+              )}
+              {modalMealProgramSummary?.hasSpecialProgram && (
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-600 text-white">
+                  Special Program Only
+                </span>
+              )}
+            </div>
+          }
+          subtitle={
+            modalMealProgramSummary?.hasSpecialProgram
+              ? 'Special Program on this weekday: choose Special category menus or Special meal patterns.'
+              : 'Choose individual menus or load a pre-set meal pattern into this slot.'
+          }
+          onClose={() => setAddDishModalMeal(null)}
+          maxWidthClass="max-w-2xl"
+          footer={
+            <div className="flex justify-end">
               <button
+                type="button"
                 onClick={() => setAddDishModalMeal(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition"
               >
-                <X className="w-5 h-5" />
+                Done
               </button>
             </div>
+          }
+        >
 
             {/* Modal Tabs: Recipes vs Patterns */}
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1792,7 +1885,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                       : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
-                  Individual Recipes ({recipes.length})
+                  Individual Menus ({filteredModalRecipes.length})
                 </button>
                 <button
                   onClick={() => setDishModalTab('patterns')}
@@ -1847,7 +1940,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
                       : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                   }`}
-                  title="Prioritize recipes using available / Use-First grocery stock without repeating recent dishes"
+                  title="Prioritize menus using available / Use-First grocery stock without repeating recent dishes"
                 >
                   <Sparkles className="w-3 h-3" />
                   <span>{smartStockSort ? 'Stock + Variety Sort: ON' : 'Default Order'}</span>
@@ -1856,11 +1949,13 @@ export const FifteenDayMenuPlanner: React.FC = () => {
             )}
 
             {/* List Body */}
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1 max-h-96">
+            <div className="space-y-2">
               {dishModalTab === 'recipes' ? (
                 rankedModalRecipes.length === 0 ? (
                   <div className="py-12 text-center text-slate-400 text-xs">
-                    No recipes found matching your search.
+                    {modalMealProgramSummary?.hasSpecialProgram
+                      ? 'No Special category menus found. Add Special menus in the Menu Patterns tab first.'
+                      : 'No menus found matching your search.'}
                   </div>
                 ) : (
                   rankedModalRecipes.map(({ recipe: r, stockScore, variety }) => {
@@ -2075,53 +2170,39 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                 </div>
               )}
             </div>
-
-            {/* Modal Footer */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-              <button
-                onClick={() => setAddDishModalMeal(null)}
-                className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Create Advance 15-Day Cycle Modal */}
       {isCreateModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto animate-fade-in"
-          onClick={() => setIsCreateModalOpen(false)}
-        >
-          <form
-            onSubmit={handleCreateNewPlan}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg p-6 space-y-4 my-auto"
-          >
-            <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div className="flex items-start space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 text-white flex items-center justify-center flex-shrink-0 shadow-md">
-                  <CalendarIcon className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="font-black text-slate-900 dark:text-white text-base">
-                    Plan New 15-Day Cycle
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Slot {Math.min(activeUpcomingPlans.length + 1, MAX_ADVANCE_PLANS)} of {MAX_ADVANCE_PLANS} &bull; Advance scheduling up to {MAX_ADVANCE_MONTHS} months
-                  </p>
-                </div>
-              </div>
+        <ModalShell
+          asForm
+          onSubmit={handleCreateNewPlan}
+          onClose={() => setIsCreateModalOpen(false)}
+          maxWidthClass="max-w-lg"
+          icon={<CalendarIcon className="w-5 h-5" />}
+          title="Plan New 15-Day Cycle"
+          subtitle={`Slot ${Math.min(activeUpcomingPlans.length + 1, MAX_ADVANCE_PLANS)} of ${MAX_ADVANCE_PLANS} • Advance scheduling up to ${MAX_ADVANCE_MONTHS} months`}
+          footer={
+            <div className="flex justify-end gap-2.5 text-xs">
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="px-4 py-2.5 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
               >
-                <X className="w-5 h-5" />
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!createValidation.isValid || isCreatingPlan}
+                className="px-5 py-2.5 rounded-xl font-bold bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-md shadow-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-1.5"
+              >
+                {isCreatingPlan ? <LoadingSpinner size="xs" /> : <Plus className="w-4 h-4" />}
+                <span>{isCreatingPlan ? 'Creating...' : 'Create Advance Plan'}</span>
               </button>
             </div>
+          }
+        >
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
@@ -2250,56 +2331,22 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                 </select>
               )}
             </div>
-
-            <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-              <button
-                type="button"
-                onClick={() => setIsCreateModalOpen(false)}
-                className="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={!createValidation.isValid || isCreatingPlan}
-                className="px-5 py-2 rounded-xl font-bold bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-md shadow-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-1.5"
-              >
-                {isCreatingPlan ? <LoadingSpinner size="xs" /> : <Plus className="w-4 h-4" />}
-                <span>{isCreatingPlan ? 'Creating...' : 'Create Advance Plan'}</span>
-              </button>
-            </div>
-          </form>
-        </div>
+        </ModalShell>
       )}
 
       {/* Delete Plan Confirmation Modal */}
       {planToDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 animate-fade-in"
-          onClick={() => setPlanToDelete(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-rose-200 dark:border-rose-800 w-full max-w-md p-6 space-y-4"
-          >
-            <div className="flex items-start space-x-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-100 dark:bg-rose-950 flex items-center justify-center flex-shrink-0">
-                <Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />
-              </div>
-              <div>
-                <h2 className="font-extrabold text-slate-900 dark:text-white text-base">
-                  Delete 15-Day Plan?
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  This removes <strong>{planToDelete.title}</strong> ({formatDateDDMMYYYY(planToDelete.startDate)} → {formatDateDDMMYYYY(planToDelete.endDate)}) and frees up an advance slot.
-                </p>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2.5 text-xs pt-2">
+        <ModalShell
+          title="Delete 15-Day Plan?"
+          icon={<Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
+          onClose={() => setPlanToDelete(null)}
+          maxWidthClass="max-w-md"
+          footer={
+            <div className="flex justify-end gap-2.5 text-xs">
               <button
                 type="button"
                 onClick={() => setPlanToDelete(null)}
-                className="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                className="px-4 py-2.5 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
               >
                 Cancel
               </button>
@@ -2307,43 +2354,48 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                 type="button"
                 disabled={isDeletingPlan}
                 onClick={handleConfirmDeletePlan}
-                className="px-4 py-2 rounded-xl font-bold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
+                className="px-4 py-2.5 rounded-xl font-bold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
               >
                 {isDeletingPlan ? 'Deleting...' : 'Delete Plan'}
               </button>
             </div>
-          </div>
-        </div>
+          }
+        >
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            This removes <strong>{planToDelete.title}</strong> ({formatDateDDMMYYYY(planToDelete.startDate)} → {formatDateDDMMYYYY(planToDelete.endDate)}) and frees up an advance slot.
+          </p>
+        </ModalShell>
       )}
 
       {/* Schedule Patterns by Category Modal */}
       {isPatternScheduleOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 overflow-y-auto animate-fade-in"
-          onClick={() => setIsPatternScheduleOpen(false)}
-        >
-          <form
-            onSubmit={handleApplyPatternSchedule}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg p-5 sm:p-6 space-y-4 my-auto text-xs"
-          >
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div>
-                <h2 className="font-black text-slate-900 dark:text-white text-base">
-                  Schedule Patterns by Category
-                </h2>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Auto-picks matching patterns using Ekadashi, non-repetition, and stock rules.
-                </p>
-              </div>
+        <ModalShell
+          asForm
+          onSubmit={handleApplyPatternSchedule}
+          onClose={() => setIsPatternScheduleOpen(false)}
+          maxWidthClass="max-w-lg"
+          title="Schedule Patterns by Category"
+          subtitle="Auto-picks matching patterns using Ekadashi, non-repetition, and stock rules."
+          footer={
+            <div className="flex justify-end gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => setIsPatternScheduleOpen(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="px-4 py-2.5 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
               >
-                <X className="w-4 h-4" />
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2.5 rounded-xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-md shadow-purple-600/20 flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Pick &amp; Apply by Rules</span>
               </button>
             </div>
+          }
+        >
+          <div className="space-y-4 text-xs">
 
             {/* Day Selection */}
             <div className="space-y-2">
@@ -2418,10 +2470,15 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                   ] as const
                 ).map(({ key, label }) => {
                   const cfg = scheduleMealConfig[key];
+                  const anySpecialOnMeal = scheduleDays.some((d) => {
+                    const day = activeMenuPlan.days[d];
+                    return Boolean(day && getProgramSummaryByMealForDate(programs, day.date)[key].hasSpecialProgram);
+                  });
                   const matchCount = patterns.filter(
                     (p) =>
                       isPatternCompatibleWithSlot(p.mealType, key) &&
-                      (p.intensity || 'Medium') === cfg.intensity
+                      (p.intensity || 'Medium') === cfg.intensity &&
+                      (p.menuCategory || 'General') === (anySpecialOnMeal ? 'Special' : 'General')
                   ).length;
 
                   return (
@@ -2485,69 +2542,46 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                 })}
               </div>
             </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setIsPatternScheduleOpen(false)}
-                className="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-md shadow-purple-600/20 flex items-center gap-1.5"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Pick &amp; Apply by Rules</span>
-              </button>
-            </div>
-          </form>
-        </div>
+          </div>
+        </ModalShell>
       )}
 
       {/* Reject Plan Reason Modal */}
       {isRejectModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 animate-fade-in"
-          onClick={() => setIsRejectModalOpen(false)}
-        >
-          <form
-            onSubmit={handleReject}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-rose-200 dark:border-rose-800 w-full max-w-md p-6 space-y-4 text-xs"
-          >
-            <h2 className="font-extrabold text-slate-900 dark:text-white text-base">
-              Reject Menu Plan
-            </h2>
-            <p className="text-slate-500 dark:text-slate-400">
-              Provide feedback for <strong>{activeMenuPlan.title}</strong> so the kitchen team can revise and resubmit.
-            </p>
-            <textarea
-              required
-              rows={3}
-              placeholder="Reason for rejection (e.g. Ekadashi day has grain dish, headcounts need update)..."
-              value={rejectReasonText}
-              onChange={(e) => setRejectReasonText(e.target.value)}
-              className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
-            />
-            <div className="flex justify-end gap-2.5">
+        <ModalShell
+          asForm
+          onSubmit={handleReject}
+          onClose={() => setIsRejectModalOpen(false)}
+          maxWidthClass="max-w-md"
+          title="Reject Menu Plan"
+          subtitle={`Provide feedback for ${activeMenuPlan.title} so the kitchen team can revise and resubmit.`}
+          footer={
+            <div className="flex justify-end gap-2.5 text-xs">
               <button
                 type="button"
                 onClick={() => setIsRejectModalOpen(false)}
-                className="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                className="px-4 py-2.5 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl font-bold bg-rose-600 hover:bg-rose-700 text-white"
+                className="px-4 py-2.5 rounded-xl font-bold bg-rose-600 hover:bg-rose-700 text-white"
               >
                 Confirm Rejection
               </button>
             </div>
-          </form>
-        </div>
+          }
+        >
+          <textarea
+            required
+            rows={3}
+            placeholder="Reason for rejection (e.g. Ekadashi day has grain dish, headcounts need update)..."
+            value={rejectReasonText}
+            onChange={(e) => setRejectReasonText(e.target.value)}
+            className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+          />
+        </ModalShell>
       )}
     </div>
   );
