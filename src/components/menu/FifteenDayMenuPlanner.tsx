@@ -234,7 +234,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     setHasUnsavedChanges(true);
   };
 
-  const handleStartDateChange = (newStartDate: string) => {
+  const handleStartDateChange = (newStartDate: string, opts?: { resetHeadcounts?: boolean }) => {
     if (!newStartDate || !/^\d{4}-\d{2}-\d{2}$/.test(newStartDate)) return;
     const year = Number(newStartDate.slice(0, 4));
     if (year < 2000) return;
@@ -277,6 +277,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
         allPlans: menuPlans,
         previousCyclePlan,
         programs,
+        resetHeadcounts: opts?.resetHeadcounts,
       }
     );
     const updatedWithTitle: FifteenDayMenuPlan = {
@@ -299,7 +300,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       return;
     }
 
-    handleStartDateChange(startDate);
+    handleStartDateChange(startDate, { resetHeadcounts: true });
   };
 
   const handleCreateNewPlan = async (e: React.FormEvent) => {

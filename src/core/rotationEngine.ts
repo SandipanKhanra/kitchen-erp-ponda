@@ -18,6 +18,7 @@ export interface AutoFillMenuOptions {
   allPlans?: FifteenDayMenuPlan[];
   previousCyclePlan?: FifteenDayMenuPlan;
   programs?: Program[];
+  resetHeadcounts?: boolean;
 }
 
 /**
@@ -379,6 +380,7 @@ export function generateFull15DayMenuFromStartDate(
   const specialEkaDinner = specialEkadashiPool.filter((r) => r.mealType === 'Dinner' || r.mealType === 'Breakfast' || r.mealType === 'Lunch');
 
   const programs = options?.programs || [];
+  const resetHeadcounts = Boolean(options?.resetHeadcounts);
   const stockItems = options?.stockItems || [];
   const hasStockData = stockItems.length > 0;
   const stockMap = new Map(stockItems.map((s) => [s.id, s]));
@@ -413,8 +415,12 @@ export function generateFull15DayMenuFromStartDate(
   if (hasStockData) {
     for (let d = 1; d <= 15; d++) {
       const existingDay = existingPlan.days[d];
-      const bfHeadcount = existingDay?.brahmacariBreakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast;
-      const lunchHeadcount = existingDay?.brahmacariLunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch;
+      const bfHeadcount = resetHeadcounts
+        ? DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast
+        : existingDay?.brahmacariBreakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast;
+      const lunchHeadcount = resetHeadcounts
+        ? DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch
+        : existingDay?.brahmacariLunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch;
       (ashramRotation[d]?.breakfastRecipeIds || []).forEach((id) => {
         const r = recipeMap.get(id);
         if (r) deductRecipeFromVirtualStock(r, bfHeadcount, virtualStock, stockMap);
@@ -447,9 +453,15 @@ export function generateFull15DayMenuFromStartDate(
     const isFasting = isEkadashiOrFastingDate(dateStr, location);
     const existingDay = existingPlan.days[dayNum];
 
-    const bfHeadcount = existingDay?.breakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.breakfast;
-    const lunchHeadcount = existingDay?.lunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.lunch;
-    const dinnerHeadcount = existingDay?.dinner?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.dinner;
+    const bfHeadcount = resetHeadcounts
+      ? DEFAULT_MEAL_HEADCOUNTS.breakfast
+      : existingDay?.breakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.breakfast;
+    const lunchHeadcount = resetHeadcounts
+      ? DEFAULT_MEAL_HEADCOUNTS.lunch
+      : existingDay?.lunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.lunch;
+    const dinnerHeadcount = resetHeadcounts
+      ? DEFAULT_MEAL_HEADCOUNTS.dinner
+      : existingDay?.dinner?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.dinner;
 
     const progByMeal = getProgramSummaryByMealForDate(programs, dateStr);
     const effectiveBfHeadcount = bfHeadcount + progByMeal.breakfast.extraCount;
@@ -577,11 +589,15 @@ export function generateFull15DayMenuFromStartDate(
       },
       brahmacariBreakfast: {
         recipeIds: ashramRotation[dayNum]?.breakfastRecipeIds || [],
-        headcount: existingDay?.brahmacariBreakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast,
+        headcount: resetHeadcounts
+          ? DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast
+          : existingDay?.brahmacariBreakfast?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariBreakfast,
       },
       brahmacariLunch: {
         recipeIds: ashramRotation[dayNum]?.lunchRecipeIds || [],
-        headcount: existingDay?.brahmacariLunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch,
+        headcount: resetHeadcounts
+          ? DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch
+          : existingDay?.brahmacariLunch?.headcount ?? DEFAULT_MEAL_HEADCOUNTS.brahmacariLunch,
       },
     };
   }
