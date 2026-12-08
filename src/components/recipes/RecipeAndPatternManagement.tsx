@@ -471,37 +471,36 @@ export const RecipeAndPatternManagement: React.FC = () => {
                   className="modern-card p-4 sm:p-5 rounded-2xl space-y-3 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer desk:cursor-default"
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <div>
-                      <div className="flex items-center space-x-1.5 flex-wrap gap-1">
-                        <span
-                          className={`text-[9px] font-black uppercase px-2 py-0.5 rounded ${
-                            rec.occasion === 'Ekadashi'
-                              ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
-                              : rec.occasion === 'Fasting'
-                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                              : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
-                          }`}
-                        >
-                          {rec.occasion}
+                    <div className="min-w-0">
+                      <h3 className="font-extrabold text-slate-900 dark:text-white text-base leading-snug">
+                        {rec.name}
+                      </h3>
+                      <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          {rec.mealType} &bull; {rec.type}
                         </span>
+                        {rec.occasion !== 'Normal' && (
+                          <span
+                            className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
+                              rec.occasion === 'Ekadashi'
+                                ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
+                                : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                            }`}
+                          >
+                            {rec.occasion}
+                          </span>
+                        )}
                         {(rec.type === 'Ashram' || rec.isAshramSpecific) && (
-                          <span className="text-[9px] font-black uppercase bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-200 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-800">
-                            🕉️ Ashram
+                          <span className="text-[9px] font-black uppercase bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-200 px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-800">
+                            Ashram
                           </span>
                         )}
                         {(rec.menuCategory || 'General') === 'Special' && (
-                          <span className="text-[9px] font-black uppercase bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800">
-                            Special Program
+                          <span className="text-[9px] font-black uppercase bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 px-2 py-0.5 rounded-full border border-purple-200 dark:border-purple-800">
+                            Special
                           </span>
                         )}
-                        <span className="text-[9px] font-bold text-slate-400 bg-slate-50 dark:bg-slate-900 px-1.5 py-0.5 rounded">
-                          {rec.type}
-                        </span>
-                        <span className="text-[9px] font-bold text-slate-400 bg-slate-50 dark:bg-slate-900 px-1.5 py-0.5 rounded">
-                          {rec.mealType}
-                        </span>
                       </div>
-                      <h3 className="font-extrabold text-slate-900 dark:text-white text-base mt-1.5">{rec.name}</h3>
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <button

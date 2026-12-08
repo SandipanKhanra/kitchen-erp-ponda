@@ -114,16 +114,11 @@ export const VaishnavaCalendarView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+      <div className="flex flex-col desk:flex-row justify-between items-start desk:items-center gap-4">
         <div>
-          <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-            <span className="bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 text-xs font-black px-2.5 py-1 rounded-md border border-purple-300 dark:border-purple-800">
-              GCAL / GAURABDA ENGINE
-            </span>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Vaishnava Calendar
-            </h1>
-          </div>
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+            Vaishnava Calendar
+          </h1>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-1.5">
             <span className="flex items-center space-x-1 font-semibold text-orange-600 dark:text-orange-400">
               <MapPin className="w-3.5 h-3.5" />

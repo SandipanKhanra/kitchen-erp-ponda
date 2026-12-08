@@ -11,8 +11,6 @@ import {
   Search,
   History,
   Edit3,
-  Check,
-  X,
   AlertTriangle,
   IndianRupee,
   ChevronDown,
@@ -34,8 +32,13 @@ export const StockManagement: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
 
-  // Inline quick edit states
+  // Quick Adjust Modal states
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const editingItem = useMemo(
+    () => stockItems.find((s) => s.id === editingItemId) || null,
+    [stockItems, editingItemId]
+  );
+  useModalClose(Boolean(editingItem), () => setEditingItemId(null));
   const [focusedStockIdMobile, setFocusedStockIdMobile] = useState<string | null>(null);
   const [editStockQty, setEditStockQty] = useState<number>(0);
   const [editUnitPrice, setEditUnitPrice] = useState<number>(0);
@@ -381,11 +384,9 @@ export const StockManagement: React.FC = () => {
             </div>
           ) : (
             paginatedItems.map((item, idx) => {
-              const isEditing = editingItemId === item.id;
               const isOut = item.currentStock <= 0;
               const isLow = !isOut && item.currentStock <= (item.reorderLevel ?? 10);
               const isMobileExpanded =
-                isEditing ||
                 focusedStockIdMobile === item.id ||
                 (focusedStockIdMobile === null && idx === 0);
 
@@ -407,26 +408,19 @@ export const StockManagement: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <div className="flex flex-wrap gap-1 justify-end">
-                        {item.priorityUse && (
-                          <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
-                            Use First
-                          </span>
-                        )}
-                        {isOut && (
+                        {isOut ? (
                           <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
                             Out of Stock
                           </span>
-                        )}
-                        {isLow && (
+                        ) : isLow ? (
                           <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                             Low Stock
                           </span>
-                        )}
-                        {item.price <= 0 && (
+                        ) : item.price <= 0 ? (
                           <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
                             No Price
                           </span>
-                        )}
+                        ) : null}
                       </div>
                       <ChevronDown
                         className={`w-4 h-4 text-slate-400 transition-transform ${
@@ -439,57 +433,6 @@ export const StockManagement: React.FC = () => {
                   {isMobileExpanded && (
                   <div onClick={(e) => e.stopPropagation()} className="space-y-3">
 
-                  {isEditing ? (
-                    <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-xl">
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500">Stock ({item.measureIndex})</label>
-                        <NumericInput
-                          allowDecimal={item.measureIndex !== 'piece'}
-                          min={0}
-                          value={editStockQty}
-                          onChange={setEditStockQty}
-                          className="w-full mt-0.5 p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-xs font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500">Unit Price (₹)</label>
-                        <NumericInput
-                          allowDecimal
-                          min={0}
-                          value={editUnitPrice}
-                          onChange={setEditUnitPrice}
-                          className="w-full mt-0.5 p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-xs font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500">Category</label>
-                        <select
-                          value={editCategory}
-                          onChange={(e) => setEditCategory(e.target.value as StockCategory)}
-                          className="w-full mt-0.5 p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-xs font-bold"
-                        >
-                          {categories.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500">Brand</label>
-                        <div className="mt-0.5">
-                          <BrandSelectorInput
-                            compact
-                            value={editBrand}
-                            onChange={setEditBrand}
-                            category={editCategory}
-                            stockItems={stockItems}
-                            placeholder="Generic"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
                     <div className="grid grid-cols-3 gap-2">
                       <div className="bg-slate-50/90 dark:bg-slate-800/60 p-2 rounded-xl border-l-2 border-l-slate-400">
                         <span className="text-[9px] font-bold text-slate-400 uppercase block">Stock</span>
@@ -510,49 +453,29 @@ export const StockManagement: React.FC = () => {
                         </span>
                       </div>
                     </div>
-                  )}
 
                   <div className="flex items-center justify-end gap-2 pt-1">
-                    {isEditing ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setEditingItemId(null)}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => saveInlineEdit(item)}
-                          className="px-2.5 py-1.5 rounded-lg bg-orange-500 text-white font-bold"
-                        >
-                          Save
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePriority(item)}
-                          className={`px-2.5 py-1.5 rounded-lg border font-bold flex items-center gap-1 ${
-                            item.priorityUse
-                              ? 'bg-orange-500 text-white border-orange-500'
-                              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                          }`}
-                          title="Prioritize consuming this stock first in 15-day menu suggestions"
-                        >
-                          <Flame className="w-3 h-3" />
-                          <span>{item.priorityUse ? 'Priority On' : 'Use First'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => startInlineEdit(item)}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold flex items-center gap-1"
-                        >
-                          <Edit3 className="w-3 h-3" />
-                          <span>Adjust</span>
-                        </button>
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePriority(item)}
+                      className={`px-2.5 py-1.5 rounded-lg border font-bold flex items-center gap-1 ${
+                        item.priorityUse
+                          ? 'bg-orange-500 text-white border-orange-500'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                      title="Prioritize consuming this stock first in 15-day menu suggestions"
+                    >
+                      <Flame className="w-3 h-3" />
+                      <span>{item.priorityUse ? 'Priority On' : 'Use First'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startInlineEdit(item)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold flex items-center gap-1"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      <span>Adjust</span>
+                    </button>
                         <button
                           type="button"
                           onClick={() => openPurchaseFor(item)}
@@ -561,8 +484,6 @@ export const StockManagement: React.FC = () => {
                           <Plus className="w-3 h-3" />
                           <span>Purchase</span>
                         </button>
-                      </>
-                    )}
                   </div>
                   </div>
                   )}
@@ -574,7 +495,7 @@ export const StockManagement: React.FC = () => {
 
         {/* Desktop Table */}
         <div className="hidden desk:block overflow-x-auto pb-1">
-          <table className="w-full text-left text-xs min-w-[820px]">
+          <table className="w-full text-left text-xs min-w-[740px]">
             <thead className="bg-slate-50/90 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold uppercase border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="px-5 py-4">Item Name</th>
@@ -594,7 +515,6 @@ export const StockManagement: React.FC = () => {
                 </tr>
               ) : (
                 paginatedItems.map((item) => {
-                  const isEditing = editingItemId === item.id;
                   const isOut = item.currentStock <= 0;
                   const isLow = !isOut && item.currentStock <= (item.reorderLevel ?? 10);
                   return (
@@ -602,157 +522,73 @@ export const StockManagement: React.FC = () => {
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-bold text-slate-900 dark:text-white">{item.name}</span>
-                          {item.priorityUse && (
-                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300 inline-flex items-center gap-0.5">
-                              <Flame className="w-2.5 h-2.5" />
-                              Use First
-                            </span>
-                          )}
-                          {isOut && (
+                          {isOut ? (
                             <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
                               Out of Stock
                             </span>
-                          )}
-                          {isLow && (
+                          ) : isLow ? (
                             <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                               Low
                             </span>
-                          )}
-                          {item.price <= 0 && (
+                          ) : item.price <= 0 ? (
                             <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
                               No Price
                             </span>
-                          )}
+                          ) : null}
                         </div>
-                        {isEditing ? (
-                          <div className="mt-1 w-48">
-                            <BrandSelectorInput
-                              compact
-                              value={editBrand}
-                              onChange={setEditBrand}
-                              category={editCategory}
-                              stockItems={stockItems}
-                              placeholder="Generic"
-                            />
-                          </div>
-                        ) : (
-                          <div className="text-[11px] text-slate-400">{item.brand || 'Generic'}</div>
-                        )}
+                        <div className="text-[11px] text-slate-400">{item.brand || 'Generic'}</div>
                       </td>
                       <td className="px-5 py-3.5">
-                        {isEditing ? (
-                          <select
-                            value={editCategory}
-                            onChange={(e) => setEditCategory(e.target.value as StockCategory)}
-                            className="w-full min-w-[110px] p-1.5 rounded-lg border border-orange-400 dark:bg-slate-900 text-xs font-bold"
-                          >
-                            {categories.map((c) => (
-                              <option key={c} value={c}>
-                                {c}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className="bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded">
-                            {item.category}
-                          </span>
-                        )}
+                        <span className="bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded">
+                          {item.category}
+                        </span>
                       </td>
                       <td className="px-5 py-3.5 font-bold text-slate-800 dark:text-slate-200">
-                        {isEditing ? (
-                          <div className="flex items-center gap-1">
-                            <NumericInput
-                              allowDecimal={item.measureIndex !== 'piece'}
-                              min={0}
-                              value={editStockQty}
-                              onChange={setEditStockQty}
-                              className="w-20 p-1.5 rounded-lg border border-orange-400 dark:bg-slate-900 text-xs font-bold"
-                            />
-                            <span className="text-slate-400 text-[11px]">{item.measureIndex}</span>
-                          </div>
-                        ) : (
-                          <span>
-                            {item.currentStock} {item.measureIndex}
-                          </span>
-                        )}
+                        <span>
+                          {item.currentStock} {item.measureIndex}
+                        </span>
                       </td>
                       <td className="px-5 py-3.5 font-bold text-orange-600 dark:text-orange-400">
-                        {isEditing ? (
-                          <div className="flex items-center gap-1">
-                            <span>₹</span>
-                            <NumericInput
-                              allowDecimal
-                              min={0}
-                              value={editUnitPrice}
-                              onChange={setEditUnitPrice}
-                              className="w-20 p-1.5 rounded-lg border border-orange-400 dark:bg-slate-900 text-xs font-bold"
-                            />
-                          </div>
-                        ) : (
-                          <span>
-                            ₹{item.price.toFixed(2)} / {item.measureIndex}
-                          </span>
-                        )}
+                        <span>
+                          ₹{item.price.toFixed(2)} / {item.measureIndex}
+                        </span>
                       </td>
                       <td className="px-5 py-3.5 font-bold text-emerald-600 dark:text-emerald-400">
                         ₹{(item.currentStock * item.price).toFixed(2)}
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          {isEditing ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => saveInlineEdit(item)}
-                                className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
-                                title="Save changes"
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingItemId(null)}
-                                className="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
-                                title="Cancel"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleTogglePriority(item)}
-                                className={`px-2 py-1.5 rounded-lg border font-semibold inline-flex items-center gap-1 transition ${
-                                  item.priorityUse
-                                    ? 'bg-orange-500 text-white border-orange-500 hover:bg-orange-600'
-                                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 dark:hover:bg-slate-700'
-                                }`}
-                                title="Mark/unmark to consume existing stock first when planning menus"
-                              >
-                                <Flame className="w-3 h-3" />
-                                <span>{item.priorityUse ? 'Priority' : 'Use First'}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => startInlineEdit(item)}
-                                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 font-semibold inline-flex items-center gap-1"
-                                title="Quick adjust stock count or price"
-                              >
-                                <Edit3 className="w-3 h-3" />
-                                <span>Adjust</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openPurchaseFor(item)}
-                                className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 font-bold inline-flex items-center gap-1"
-                                title="Receive purchase for this item"
-                              >
-                                <Plus className="w-3 h-3" />
-                                <span>Purchase</span>
-                              </button>
-                            </>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePriority(item)}
+                            className={`p-1.5 rounded-lg border transition ${
+                              item.priorityUse
+                                ? 'bg-orange-500 text-white border-orange-500 hover:bg-orange-600'
+                                : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 dark:hover:bg-slate-700'
+                            }`}
+                            title={item.priorityUse ? 'Use First enabled (click to clear)' : 'Mark as Use First in menus'}
+                            aria-label="Toggle Use First priority"
+                          >
+                            <Flame className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startInlineEdit(item)}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 font-semibold inline-flex items-center gap-1"
+                            title="Adjust stock count, price, category, or brand"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>Adjust</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openPurchaseFor(item)}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 font-bold inline-flex items-center gap-1"
+                            title="Receive purchase for this item"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Purchase</span>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -776,6 +612,91 @@ export const StockManagement: React.FC = () => {
         }}
         pageSizeOptions={[6, 8, 16, 24]}
       />
+
+      {/* Modal: Adjust Stock Item */}
+      {editingItem && (
+        <ModalShell
+          title={`Adjust Stock: ${editingItem.name}`}
+          subtitle={`Update category, brand, stock count (${editingItem.measureIndex}), or unit price.`}
+          onClose={() => setEditingItemId(null)}
+          maxWidthClass="max-w-md"
+          footer={
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingItemId(null)}
+                className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => saveInlineEdit(editingItem)}
+                className="px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition"
+              >
+                Save Changes
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300">Category</label>
+                <select
+                  value={editCategory}
+                  onChange={(e) => setEditCategory(e.target.value as StockCategory)}
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-semibold"
+                >
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300">
+                  Stock ({editingItem.measureIndex})
+                </label>
+                <NumericInput
+                  allowDecimal={editingItem.measureIndex !== 'piece'}
+                  min={0}
+                  value={editStockQty}
+                  onChange={setEditStockQty}
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-bold"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                Brand (ISKCON / Sattvic Standards or Custom)
+              </label>
+              <BrandSelectorInput
+                value={editBrand}
+                onChange={setEditBrand}
+                category={editCategory}
+                stockItems={stockItems}
+                placeholder="Generic"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 dark:text-slate-300">
+                Unit Price (₹ / {editingItem.measureIndex})
+              </label>
+              <NumericInput
+                allowDecimal
+                min={0}
+                value={editUnitPrice}
+                onChange={setEditUnitPrice}
+                className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white font-bold"
+              />
+            </div>
+          </div>
+        </ModalShell>
+      )}
 
       {/* Modal: Receive Stock Purchase (Adjust Weighted Average Price) */}
       {isPurchaseModalOpen && (

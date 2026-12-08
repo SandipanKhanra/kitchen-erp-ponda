@@ -96,10 +96,7 @@ export const AdminUserManagement: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-col desk:flex-row justify-between items-start desk:items-center gap-4">
-        <div className="flex items-center flex-wrap gap-2">
-          <span className="bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400 text-[10px] sm:text-xs font-black px-2.5 py-1 rounded-md border border-orange-200 dark:border-orange-900">
-            CENTER ADMINISTRATION
-          </span>
+        <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
             {currentCenter.name} &bull; Devotee Management
           </h1>

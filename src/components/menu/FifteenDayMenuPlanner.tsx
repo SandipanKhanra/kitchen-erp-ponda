@@ -114,6 +114,8 @@ export const FifteenDayMenuPlanner: React.FC = () => {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
   const [showPastPlans, setShowPastPlans] = useState<boolean>(false);
+  const [isScheduleExpanded, setIsScheduleExpanded] = useState<boolean>(false);
+  const [isRepetitionExpanded, setIsRepetitionExpanded] = useState<boolean>(false);
   const [focusedTopSectionMobile, setFocusedTopSectionMobile] = useState<'schedule' | 'banner' | null>('banner');
   const [focusedMealMobile, setFocusedMealMobile] = useState<'breakfast' | 'lunch' | 'dinner'>('breakfast');
   const [startDateConflict, setStartDateConflict] = useState<{
@@ -800,75 +802,80 @@ export const FifteenDayMenuPlanner: React.FC = () => {
     [todayISO, horizonEndISO]
   );
 
-  const isScheduleOpenMobile = focusedTopSectionMobile === 'schedule';
   const isBannerOpenMobile = focusedTopSectionMobile === 'banner';
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Multi-Plan Advance Scheduler Bar (Up to 6 Plans / 3 Months Horizon) */}
-      <div className="modern-card p-4 sm:p-5 rounded-3xl space-y-3 sm:space-y-4">
-        <div
-          onClick={() =>
-            setFocusedTopSectionMobile((prev) => (prev === 'schedule' ? null : 'schedule'))
-          }
-          className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 cursor-pointer desk:cursor-default"
-        >
-          <div className="w-full sm:w-auto flex items-start justify-between gap-2">
-            <div>
-              <div className="flex items-center flex-wrap gap-2">
-                <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-                  Advance 15-Day Menu Schedule
-                </h1>
-                <span
-                  className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border ${
-                    activeUpcomingPlans.length >= MAX_ADVANCE_PLANS
-                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border-rose-300 dark:border-rose-800'
-                      : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
-                  }`}
-                >
-                  {activeUpcomingPlans.length} / {MAX_ADVANCE_PLANS} Active Plans &bull; {MAX_ADVANCE_MONTHS}-Month Horizon
-                </span>
-                {pendingPlans.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleSelectPlanCard(pendingPlans[0]);
-                    }}
-                    className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700 transition cursor-pointer"
-                    title="Jump to plan awaiting approval"
-                  >
-                    {pendingPlans.length} Pending Approval
-                  </button>
-                )}
-              </div>
-            </div>
+      {/* Multi-Plan Advance Scheduler Bar (Compact by default; expandable timeline) */}
+      <div className="modern-card p-3.5 sm:p-4 rounded-2xl space-y-3">
+        <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5">
+          <div className="flex items-center flex-wrap gap-2">
+            <select
+              aria-label="Switch 15-day menu cycle"
+              value={activeMenuPlan.id}
+              onChange={(e) => {
+                const target = menuPlans.find((p) => p.id === e.target.value);
+                if (target) handleSelectPlanCard(target);
+              }}
+              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-extrabold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
+            >
+              {menuPlans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title} ({p.status.replace('_', ' ')})
+                </option>
+              ))}
+            </select>
 
-            <ChevronDown
-              className={`w-4 h-4 text-slate-400 desk:hidden flex-shrink-0 mt-1 transition-transform ${
-                isScheduleOpenMobile ? 'rotate-180 text-orange-500' : ''
+            <span
+              className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${
+                activeUpcomingPlans.length >= MAX_ADVANCE_PLANS
+                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border-rose-300 dark:border-rose-800'
+                  : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
               }`}
-            />
+            >
+              {activeUpcomingPlans.length}/{MAX_ADVANCE_PLANS} Cycles
+            </span>
+
+            {pendingPlans.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleSelectPlanCard(pendingPlans[0])}
+                className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700 transition cursor-pointer"
+                title="Jump to plan awaiting approval"
+              >
+                {pendingPlans.length} Pending Approval
+              </button>
+            )}
           </div>
 
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className={`${isScheduleOpenMobile ? 'flex' : 'hidden desk:flex'} flex-wrap items-center gap-2 text-xs w-full sm:w-auto justify-end`}
-          >
-            {pastPlans.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-xs justify-end">
+            <button
+              type="button"
+              onClick={() => setIsScheduleExpanded((prev) => !prev)}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition inline-flex items-center gap-1.5"
+            >
+              <CalendarIcon className="w-3.5 h-3.5 text-orange-500" />
+              <span>{isScheduleExpanded ? 'Hide Timeline' : 'Timeline'}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${isScheduleExpanded ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {isScheduleExpanded && pastPlans.length > 0 && (
               <button
                 type="button"
                 onClick={() => setShowPastPlans((prev) => !prev)}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition"
               >
-                {showPastPlans ? 'Hide Completed' : `Show Completed (${pastPlans.length})`}
+                {showPastPlans ? 'Hide Completed' : `Completed (${pastPlans.length})`}
               </button>
             )}
+
             <button
               type="button"
               onClick={() => openCreatePlanModal()}
               disabled={activeUpcomingPlans.length >= MAX_ADVANCE_PLANS}
-              className="flex items-center space-x-1.5 px-4 py-2 rounded-xl font-bold bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white shadow-md shadow-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              className="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl font-bold bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white shadow-md shadow-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition"
               title={
                 activeUpcomingPlans.length >= MAX_ADVANCE_PLANS
                   ? `Limit reached (${MAX_ADVANCE_PLANS} active/upcoming plans). Delete an unused draft to add another.`
@@ -881,8 +888,9 @@ export const FifteenDayMenuPlanner: React.FC = () => {
           </div>
         </div>
 
-        {/* Visual 3-Month Horizon Timeline Strip + Scrollable Plan Cards (auto-collapsed on mobile/tablet when out of focus) */}
-        <div className={`${isScheduleOpenMobile ? 'block' : 'hidden desk:block'} space-y-4`}>
+        {/* Visual 3-Month Horizon Timeline Strip + Scrollable Plan Cards (expanded on demand) */}
+        {isScheduleExpanded && (
+        <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
         <div className="bg-slate-50/90 dark:bg-slate-900/60 rounded-2xl p-3 border border-slate-200/80 dark:border-slate-700/70 space-y-1.5">
           <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400">
             <span>3-Month Occupancy Timeline (Click a block to switch)</span>
@@ -1026,6 +1034,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
           })}
         </div>
         </div>
+        )}
       </div>
 
       {/* Top Banner: Menu Approval Status */}
@@ -1265,18 +1274,35 @@ export const FifteenDayMenuPlanner: React.FC = () => {
         </div>
       </div>
 
-      {/* Repetition Validator Alert */}
+      {/* Repetition Validator Alert (Compact Expandable Pill) */}
       {!isApproved && !repetitionCheck.isValid && (
-        <div className="bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 p-4 rounded-2xl text-xs space-y-1.5 text-rose-800 dark:text-rose-300">
-          <div className="flex items-center space-x-1.5 font-bold">
-            <AlertTriangle className="w-4 h-4 text-rose-600" />
-            <span>Repeated Dishes</span>
-          </div>
-          <ul className="list-disc list-inside space-y-0.5 text-[11px] opacity-90">
-            {repetitionCheck.violations.slice(0, 3).map((v, i) => (
-              <li key={i}>{v.message}</li>
-            ))}
-          </ul>
+        <div className="bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 px-3.5 py-2.5 rounded-2xl text-xs text-rose-800 dark:text-rose-300 space-y-2">
+          <button
+            type="button"
+            onClick={() => setIsRepetitionExpanded((v) => !v)}
+            className="w-full flex items-center justify-between gap-2 font-bold text-left"
+          >
+            <span className="flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+              <span>
+                {repetitionCheck.violations.length} Repeated Dish Alert
+                {repetitionCheck.violations.length === 1 ? '' : 's'}
+              </span>
+            </span>
+            <span className="text-[11px] underline inline-flex items-center gap-1">
+              <span>{isRepetitionExpanded ? 'Hide' : 'Details'}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${isRepetitionExpanded ? 'rotate-180' : ''}`}
+              />
+            </span>
+          </button>
+          {isRepetitionExpanded && (
+            <ul className="list-disc list-inside space-y-0.5 text-[11px] opacity-90 pt-1 border-t border-rose-200/70 dark:border-rose-800/60">
+              {repetitionCheck.violations.slice(0, 5).map((v, i) => (
+                <li key={i}>{v.message}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
@@ -1607,9 +1633,9 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Meal Slot Action Buttons: Add Dish & Apply Pattern */}
+                  {/* Meal Slot Action Button: Add Menu or Pattern */}
                   {!isLockedForUser && (
-                  <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 space-y-2">
+                  <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
                     <button
                       onClick={() => {
                         setAddDishModalMeal(mealKey);
@@ -1619,22 +1645,10 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                       className="w-full py-2 px-3 bg-white dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-dashed border-orange-300 dark:border-orange-800 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 shadow-sm"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Add Dish to General {title}</span>
+                      <span>
+                        {patterns.length > 0 ? `Add Menu / Pattern` : `Add Menu`}
+                      </span>
                     </button>
-
-                    {patterns.length > 0 && (
-                      <button
-                        onClick={() => {
-                          setAddDishModalMeal(mealKey);
-                          setDishModalTab('patterns');
-                          setDishSearch('');
-                        }}
-                        className="w-full py-1.5 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-300 rounded-xl text-[11px] font-semibold transition flex items-center justify-center space-x-1"
-                      >
-                        <Layers className="w-3 h-3 text-purple-500" />
-                        <span>Apply Menu Pattern</span>
-                      </button>
-                    )}
                   </div>
                   )}
 

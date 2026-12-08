@@ -347,26 +347,35 @@ export const DaywiseAndShoppingView: React.FC = () => {
           </div>
         </div>
 
+        {scopeMode === 'single' ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <select
+              aria-label="Select 15-day menu plan"
+              value={activeMenuPlan.id}
+              onChange={(e) => {
+                selectMenuPlan(e.target.value);
+                setShoppingPage(1);
+                setDayPage(1);
+              }}
+              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
+            >
+              {menuPlans.map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {plan.title} ({formatDateDDMMYYYY(plan.startDate)} → {formatDateDDMMYYYY(plan.endDate)}) • {plan.status.replace('_', ' ')}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
         <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
           {menuPlans.map((plan) => {
             const timing = getPlanTimingStatus(plan);
-            const isSelected =
-              scopeMode === 'single'
-                ? plan.id === activeMenuPlan.id
-                : selectedPlanIds.includes(plan.id);
+            const isSelected = selectedPlanIds.includes(plan.id);
             return (
               <button
                 key={plan.id}
                 type="button"
-                onClick={() => {
-                  if (scopeMode === 'single') {
-                    selectMenuPlan(plan.id);
-                    setShoppingPage(1);
-                    setDayPage(1);
-                  } else {
-                    toggleMultiPlanId(plan.id);
-                  }
-                }}
+                onClick={() => toggleMultiPlanId(plan.id)}
                 className={`flex-shrink-0 text-left px-3 py-2 rounded-xl border text-xs transition ${
                   isSelected
                     ? 'bg-orange-50/90 dark:bg-orange-950/40 border-orange-400 dark:border-orange-600 ring-1 ring-orange-400/50'
@@ -374,14 +383,12 @@ export const DaywiseAndShoppingView: React.FC = () => {
                 }`}
               >
                 <div className="flex items-center gap-1.5">
-                  {scopeMode === 'multi' && (
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      readOnly
-                      className="accent-orange-500 rounded pointer-events-none"
-                    />
-                  )}
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    readOnly
+                    className="accent-orange-500 rounded pointer-events-none"
+                  />
                   <span
                     className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
                       timing === 'current'
@@ -392,17 +399,6 @@ export const DaywiseAndShoppingView: React.FC = () => {
                     }`}
                   >
                     {timing === 'current' ? 'LIVE' : timing === 'upcoming' ? 'UPCOMING' : 'PAST'}
-                  </span>
-                  <span
-                    className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
-                      plan.status === 'approved'
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                        : plan.status === 'pending_approval'
-                        ? 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
-                  >
-                    {plan.status.replace('_', ' ')}
                   </span>
                 </div>
                 <div className="font-extrabold text-slate-900 dark:text-white mt-1 truncate max-w-[180px]">
@@ -415,6 +411,7 @@ export const DaywiseAndShoppingView: React.FC = () => {
             );
           })}
         </div>
+        )}
       </div>
 
       {/* KPI Cards */}

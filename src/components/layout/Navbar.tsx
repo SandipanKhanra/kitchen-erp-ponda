@@ -24,6 +24,7 @@ import {
   BellRing,
   CheckCheck,
   CalendarDays,
+  MoreHorizontal,
 } from 'lucide-react';
 import { pushNotificationService } from '../../services/pushNotificationService';
 import { useToast } from '../../context/ToastContext';
@@ -80,6 +81,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   } = useKitchen();
   const { showToast } = useToast();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [pushEnabled, setPushEnabled] = useState<boolean>(() =>
@@ -88,12 +90,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   const profileRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const mobileNotifRef = useRef<HTMLDivElement>(null);
+  const mobileMoreRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const activeTabRef = useRef<HTMLButtonElement>(null);
 
   useModalClose(notifDropdownOpen, () => setNotifDropdownOpen(false));
   useModalClose(profileDropdownOpen, () => setProfileDropdownOpen(false));
   useModalClose(mobileMenuOpen, () => setMobileMenuOpen(false));
+  useModalClose(mobileMoreOpen, () => setMobileMoreOpen(false));
 
   const handleTogglePush = async () => {
     if (pushEnabled) {
@@ -135,14 +139,20 @@ export const Navbar: React.FC<NavbarProps> = ({
       ) {
         setNotifDropdownOpen(false);
       }
+      if (
+        mobileMoreRef.current &&
+        !mobileMoreRef.current.contains(e.target as Node)
+      ) {
+        setMobileMoreOpen(false);
+      }
     };
-    if (profileDropdownOpen || notifDropdownOpen) {
+    if (profileDropdownOpen || notifDropdownOpen || mobileMoreOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [profileDropdownOpen, notifDropdownOpen]);
+  }, [profileDropdownOpen, notifDropdownOpen, mobileMoreOpen]);
 
   const pendingRequestsCount = centerRequests.filter((r) => r.status === 'pending_approval').length;
   const pendingMenuCount = (isAdmin || isSAdmin)
@@ -155,20 +165,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navItems = [
     {
       id: 'menu_planner',
-      label: '15-Day Menu Planner',
-      shortLabel: 'Menu',
+      label: '15-Day Planner',
+      shortLabel: 'Planner',
       icon: Flame,
       visible: true,
       badge: pendingMenuCount > 0 ? pendingMenuCount : undefined,
     },
     { id: 'recipes_patterns', label: 'Menu Patterns', shortLabel: 'Patterns', icon: Layers, visible: true },
     { id: 'programs', label: 'Programs', shortLabel: 'Programs', icon: CalendarDays, visible: true },
-    { id: 'daywise_shopping', label: 'Day-wise & Shopping List', shortLabel: 'Shopping', icon: ShoppingBag, visible: true },
-    { id: 'stock', label: 'Stock & Price Adjuster', shortLabel: 'Stock', icon: Package, visible: true },
-    { id: 'vaishnava_calendar', label: 'Vaishnava Calendar', shortLabel: 'Calendar', icon: Calendar, visible: true },
+    { id: 'daywise_shopping', label: 'Shopping & Usage', shortLabel: 'Shopping', icon: ShoppingBag, visible: true },
+    { id: 'stock', label: 'Stock', shortLabel: 'Stock', icon: Package, visible: true },
+    { id: 'vaishnava_calendar', label: 'Calendar', shortLabel: 'Calendar', icon: Calendar, visible: true },
     {
       id: 'admin_users',
-      label: 'Center User Admin',
+      label: 'Center Admin',
       shortLabel: 'Admin',
       icon: UserCheck,
       visible: isAdmin && !isSAdmin,
@@ -187,6 +197,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleTabClick = (tabId: NavTab) => {
     setActiveTab(tabId);
     setMobileMenuOpen(false);
+    setMobileMoreOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -727,55 +738,133 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
     </header>
 
-    {/* Modern Mobile & Tablet Bottom App Navigation Bar */}
-    <nav
-      aria-label="App Navigation"
-      className="desk:hidden fixed bottom-0 inset-x-0 z-40 bg-white/92 dark:bg-slate-900/94 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800/90 shadow-[0_-8px_30px_rgba(15,23,42,0.10)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.45)] pb-[env(safe-area-inset-bottom,0px)]"
-    >
-      <div className="flex items-stretch justify-around px-1 py-1.5">
-        {visibleNavItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          const isTourFocus = tourHighlightedTab === item.id;
+    {/* Modern Mobile & Tablet Bottom App Navigation Bar (4 primary + More drawer) */}
+    {(() => {
+      const primaryIds = new Set<NavTab>(['menu_planner', 'recipes_patterns', 'daywise_shopping', 'stock']);
+      const primaryMobileItems = visibleNavItems.filter((item) => primaryIds.has(item.id as NavTab));
+      const secondaryMobileItems = visibleNavItems.filter((item) => !primaryIds.has(item.id as NavTab));
+      const secondaryHasActive = secondaryMobileItems.some((item) => item.id === activeTab);
+      const secondaryBadgeCount = secondaryMobileItems.reduce((sum, item) => sum + (item.badge || 0), 0);
+      const secondaryHasTourFocus = secondaryMobileItems.some((item) => item.id === tourHighlightedTab);
 
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleTabClick(item.id as NavTab)}
-              aria-current={isActive ? 'page' : undefined}
-              className={`relative flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-all duration-150 active:scale-95 ${
-                isTourFocus ? 'ring-2 ring-amber-400 animate-pulse' : ''
-              }`}
-            >
-              <div
-                className={`relative flex items-center justify-center px-3 py-1 rounded-full transition-all duration-200 ${
-                  isActive
-                    ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 text-white shadow-md shadow-orange-500/30 -translate-y-0.5'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                <Icon className="w-[18px] h-[18px]" />
-                {item.badge && (
-                  <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
-                    {item.badge > 9 ? '9+' : item.badge}
+      return (
+        <nav
+          ref={mobileMoreRef}
+          aria-label="App Navigation"
+          className="desk:hidden fixed bottom-0 inset-x-0 z-40 bg-white/92 dark:bg-slate-900/94 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800/90 shadow-[0_-8px_30px_rgba(15,23,42,0.10)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.45)] pb-[env(safe-area-inset-bottom,0px)]"
+        >
+          {mobileMoreOpen && secondaryMobileItems.length > 0 && (
+            <div className="absolute bottom-full right-3 mb-2 w-52 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-1.5 space-y-1 animate-fade-in">
+              {secondaryMobileItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleTabClick(item.id as NavTab)}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+                      isActive
+                        ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon className="w-4 h-4" />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.badge && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-black">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex items-stretch justify-around px-1 py-1.5">
+            {primaryMobileItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              const isTourFocus = tourHighlightedTab === item.id;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleTabClick(item.id as NavTab)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-all duration-150 active:scale-95 ${
+                    isTourFocus ? 'ring-2 ring-amber-400 animate-pulse' : ''
+                  }`}
+                >
+                  <div
+                    className={`relative flex items-center justify-center px-3 py-1 rounded-full transition-all duration-200 ${
+                      isActive
+                        ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 text-white shadow-md shadow-orange-500/30 -translate-y-0.5'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    <Icon className="w-[18px] h-[18px]" />
+                    {item.badge && (
+                      <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                        {item.badge > 9 ? '9+' : item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={`mt-0.5 text-[10px] leading-tight truncate max-w-full px-0.5 ${
+                      isActive
+                        ? 'font-extrabold text-orange-600 dark:text-orange-400'
+                        : 'font-semibold text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {item.shortLabel}
                   </span>
-                )}
-              </div>
-              <span
-                className={`mt-0.5 text-[10px] leading-tight truncate max-w-full px-0.5 ${
-                  isActive
-                    ? 'font-extrabold text-orange-600 dark:text-orange-400'
-                    : 'font-semibold text-slate-500 dark:text-slate-400'
+                </button>
+              );
+            })}
+
+            {secondaryMobileItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setMobileMoreOpen((prev) => !prev)}
+                aria-expanded={mobileMoreOpen}
+                className={`relative flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-all duration-150 active:scale-95 ${
+                  secondaryHasTourFocus ? 'ring-2 ring-amber-400 animate-pulse' : ''
                 }`}
               >
-                {item.shortLabel}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+                <div
+                  className={`relative flex items-center justify-center px-3 py-1 rounded-full transition-all duration-200 ${
+                    secondaryHasActive || mobileMoreOpen
+                      ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 text-white shadow-md shadow-orange-500/30 -translate-y-0.5'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  <MoreHorizontal className="w-[18px] h-[18px]" />
+                  {secondaryBadgeCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                      {secondaryBadgeCount > 9 ? '9+' : secondaryBadgeCount}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`mt-0.5 text-[10px] leading-tight truncate max-w-full px-0.5 ${
+                    secondaryHasActive || mobileMoreOpen
+                      ? 'font-extrabold text-orange-600 dark:text-orange-400'
+                      : 'font-semibold text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  More
+                </span>
+              </button>
+            )}
+          </div>
+        </nav>
+      );
+    })()}
     </>
   );
 };
