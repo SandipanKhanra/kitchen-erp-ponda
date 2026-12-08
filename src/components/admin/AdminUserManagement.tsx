@@ -6,6 +6,7 @@ import { Pagination } from '../common/Pagination';
 import { formatUserRole } from '../../utils/formatters';
 import { CenterCostAnalytics } from './CenterCostAnalytics';
 import { useModalClose } from '../../hooks/useModalClose';
+import { ModalShell } from '../common/ModalShell';
 
 export const AdminUserManagement: React.FC = () => {
   const {
@@ -94,7 +95,7 @@ export const AdminUserManagement: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+      <div className="flex flex-col desk:flex-row justify-between items-start desk:items-center gap-4">
         <div className="flex items-center flex-wrap gap-2">
           <span className="bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400 text-[10px] sm:text-xs font-black px-2.5 py-1 rounded-md border border-orange-200 dark:border-orange-900">
             CENTER ADMINISTRATION
@@ -104,7 +105,7 @@ export const AdminUserManagement: React.FC = () => {
           </h1>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full desk:w-auto">
           <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-xs font-bold w-full sm:w-auto">
             <button
               type="button"
@@ -204,8 +205,8 @@ export const AdminUserManagement: React.FC = () => {
           </div>
         </div>
 
-        {/* Mobile Stacked Devotee Cards */}
-        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-700 rounded-xl border border-slate-100 dark:border-slate-700/60">
+        {/* Mobile & Tablet Stacked Devotee Cards */}
+        <div className="desk:hidden divide-y divide-slate-100 dark:divide-slate-700 rounded-xl border border-slate-100 dark:border-slate-700/60">
           {paginatedUsers.length === 0 ? (
             <div className="px-4 py-10 text-center text-xs text-slate-400">
               No devotees found.
@@ -306,7 +307,7 @@ export const AdminUserManagement: React.FC = () => {
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-700/60 pb-1">
+        <div className="hidden desk:block overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-700/60 pb-1">
           <table className="w-full text-left text-xs min-w-[550px]">
             <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold uppercase border-b border-slate-200 dark:border-slate-700">
               <tr>
@@ -441,38 +442,23 @@ export const AdminUserManagement: React.FC = () => {
 
       {/* Modal: Reject User Access */}
       {rejectTargetUid && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => {
+        <ModalShell
+          title="Decline Devotee Access"
+          subtitle={`Provide an optional reason why this account cannot access ${currentCenter.name}.`}
+          maxWidthClass="max-w-md"
+          onClose={() => {
             setRejectTargetUid(null);
             setRejectReason('');
           }}
-        >
-          <div
-            className="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-black text-slate-900 dark:text-white">
-              Decline Devotee Access
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Provide an optional reason why this account cannot access {currentCenter.name}.
-            </p>
-            <input
-              type="text"
-              placeholder="e.g. Please confirm with your center coordinator"
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              className="w-full p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs dark:bg-slate-900 dark:text-white"
-            />
-            <div className="flex justify-end gap-2 pt-2">
+          footer={
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setRejectTargetUid(null);
                   setRejectReason('');
                 }}
-                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300"
+                className="w-full sm:w-auto px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300"
               >
                 Cancel
               </button>
@@ -483,93 +469,98 @@ export const AdminUserManagement: React.FC = () => {
                   setRejectTargetUid(null);
                   setRejectReason('');
                 }}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold"
+                className="w-full sm:w-auto px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold"
               >
                 Decline Access
               </button>
             </div>
-          </div>
-        </div>
+          }
+        >
+          <input
+            type="text"
+            placeholder="e.g. Please confirm with your center coordinator"
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            className="w-full p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm sm:text-xs dark:bg-slate-800 dark:text-white"
+          />
+        </ModalShell>
       )}
 
       {/* Modal: Raise Center Addition Request (Feature c) */}
       {isRequestModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setIsRequestModalOpen(false)}
-        >
-          <div
-            className="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-black text-slate-900 dark:text-white">
-              Request New Center Addition
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+        <ModalShell
+          title="Request New Center Addition"
+          subtitle={
+            <>
               As an Admin, your request will be forwarded to the <strong>Super Admin</strong>. Once approved, the center will be created and open for user registration.
-            </p>
-
-            <div className="space-y-3 text-xs">
+            </>
+          }
+          maxWidthClass="max-w-md"
+          onClose={() => setIsRequestModalOpen(false)}
+          footer={
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsRequestModalOpen(false)}
+                className="w-full sm:w-auto px-4 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleRaiseRequest}
+                className="w-full sm:w-auto px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition"
+              >
+                Submit Request to SAdmin
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 dark:text-slate-300">Center Name</label>
+              <input
+                type="text"
+                placeholder="e.g. ISKCON Bangalore Center"
+                value={centerName}
+                onChange={(e) => setCenterName(e.target.value)}
+                className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 dark:text-slate-300">Unique Code</label>
+              <input
+                type="text"
+                placeholder="e.g. ISKCON-BLR"
+                value={centerCode}
+                onChange={(e) => setCenterCode(e.target.value)}
+                className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300">Center Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. ISKCON Bangalore Center"
-                    value={centerName}
-                    onChange={(e) => setCenterName(e.target.value)}
-                    className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Unique Code</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. ISKCON-BLR"
-                    value={centerCode}
-                    onChange={(e) => setCenterCode(e.target.value)}
-                    className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="font-bold text-slate-700 dark:text-slate-300">City</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Bangalore"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-slate-700 dark:text-slate-300">State</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Karnataka"
-                      value={state}
-                      onChange={(e) => setState(e.target.value)}
-                      className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
-                  <button
-                    onClick={() => setIsRequestModalOpen(false)}
-                    className="px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleRaiseRequest}
-                    className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition"
-                  >
-                    Submit Request to SAdmin
-                  </button>
+                <label className="font-bold text-slate-700 dark:text-slate-300">City</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Bangalore"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300">State</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Karnataka"
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
+                />
               </div>
             </div>
           </div>
-        </div>
+        </ModalShell>
       )}
     </div>
   );

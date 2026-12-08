@@ -18,7 +18,8 @@ import {
   Flame,
 } from 'lucide-react';
 import { Pagination } from '../common/Pagination';
-import { sanitizeNumericChange } from '../../utils/numberInput';
+import { NumericInput } from '../common/NumericInput';
+import { ModalShell } from '../common/ModalShell';
 import { useModalClose } from '../../hooks/useModalClose';
 
 export const StockManagement: React.FC = () => {
@@ -366,8 +367,8 @@ export const StockManagement: React.FC = () => {
 
       {/* Stock List (Mobile Cards + Desktop Table) */}
       <div className="modern-card rounded-3xl overflow-hidden">
-        {/* Mobile Stacked Cards */}
-        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+        {/* Mobile & Tablet Stacked Cards */}
+        <div className="desk:hidden divide-y divide-slate-100 dark:divide-slate-800">
           {paginatedItems.length === 0 ? (
             <div className="px-4 py-10 text-center text-xs text-slate-400">
               No items found matching your filters.
@@ -436,23 +437,21 @@ export const StockManagement: React.FC = () => {
                     <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-xl">
                       <div>
                         <label className="text-[10px] font-bold text-slate-500">Stock ({item.measureIndex})</label>
-                        <input
-                          type="number"
-                          min="0"
-                          step={item.measureIndex === 'piece' ? '1' : 'any'}
+                        <NumericInput
+                          allowDecimal={item.measureIndex !== 'piece'}
+                          min={0}
                           value={editStockQty}
-                          onChange={(e) => setEditStockQty(Number(e.target.value) || 0)}
+                          onChange={setEditStockQty}
                           className="w-full mt-0.5 p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-xs font-bold"
                         />
                       </div>
                       <div>
                         <label className="text-[10px] font-bold text-slate-500">Unit Price (₹)</label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
+                        <NumericInput
+                          allowDecimal
+                          min={0}
                           value={editUnitPrice}
-                          onChange={(e) => setEditUnitPrice(Number(e.target.value) || 0)}
+                          onChange={setEditUnitPrice}
                           className="w-full mt-0.5 p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-xs font-bold"
                         />
                       </div>
@@ -541,7 +540,7 @@ export const StockManagement: React.FC = () => {
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden md:block overflow-x-auto pb-1">
+        <div className="hidden desk:block overflow-x-auto pb-1">
           <table className="w-full text-left text-xs min-w-[760px]">
             <thead className="bg-slate-50/90 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold uppercase border-b border-slate-200 dark:border-slate-700">
               <tr>
@@ -602,12 +601,11 @@ export const StockManagement: React.FC = () => {
                       <td className="px-5 py-3.5 font-bold text-slate-800 dark:text-slate-200">
                         {isEditing ? (
                           <div className="flex items-center gap-1">
-                            <input
-                              type="number"
-                              min="0"
-                              step={item.measureIndex === 'piece' ? '1' : 'any'}
+                            <NumericInput
+                              allowDecimal={item.measureIndex !== 'piece'}
+                              min={0}
                               value={editStockQty}
-                              onChange={(e) => setEditStockQty(Number(e.target.value) || 0)}
+                              onChange={setEditStockQty}
                               className="w-20 p-1.5 rounded-lg border border-orange-400 dark:bg-slate-900 text-xs font-bold"
                             />
                             <span className="text-slate-400 text-[11px]">{item.measureIndex}</span>
@@ -622,12 +620,11 @@ export const StockManagement: React.FC = () => {
                         {isEditing ? (
                           <div className="flex items-center gap-1">
                             <span>₹</span>
-                            <input
-                              type="number"
-                              min="0"
-                              step="any"
+                            <NumericInput
+                              allowDecimal
+                              min={0}
                               value={editUnitPrice}
-                              onChange={(e) => setEditUnitPrice(Number(e.target.value) || 0)}
+                              onChange={setEditUnitPrice}
                               className="w-20 p-1.5 rounded-lg border border-orange-400 dark:bg-slate-900 text-xs font-bold"
                             />
                           </div>
@@ -722,235 +719,212 @@ export const StockManagement: React.FC = () => {
 
       {/* Modal: Receive Stock Purchase (Adjust Weighted Average Price) */}
       {isPurchaseModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setIsPurchaseModalOpen(false)}
+        <ModalShell
+          title="Receive Purchase & Auto-Adjust Price"
+          subtitle="Enter purchase qty and bill rate to recalculate the weighted average price."
+          onClose={() => setIsPurchaseModalOpen(false)}
+          maxWidthClass="max-w-md"
+          footer={
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsPurchaseModalOpen(false)}
+                className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleRecordPurchase}
+                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition"
+              >
+                Apply & Recalculate Price
+              </button>
+            </div>
+          }
         >
-          <div
-            className="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-black text-slate-900 dark:text-white">
-              Receive Purchase & Auto-Adjust Price
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              When new stock arrives, enter the purchase quantity and bill rate. The system automatically recalculates the <strong>weighted average price</strong>.
-            </p>
+          <div className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 dark:text-slate-300">Select Ingredient</label>
+              <select
+                value={selectedItemForPurchase}
+                onChange={(e) => setSelectedItemForPurchase(e.target.value)}
+                className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white text-xs"
+              >
+                {stockItems.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} (Current Stock: {s.currentStock} {s.measureIndex} @ ₹{s.price})
+                  </option>
+                ))}
+              </select>
+            </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300">Select Ingredient</label>
-                  <select
-                    value={selectedItemForPurchase}
-                    onChange={(e) => setSelectedItemForPurchase(e.target.value)}
-                    className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white text-xs"
-                  >
-                    {stockItems.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} (Current Stock: {s.currentStock} {s.measureIndex} @ ₹{s.price})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="font-bold text-slate-700 dark:text-slate-300">New Qty Purchased</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step={isPurchasePiece ? '1' : selectedPurchaseStockItem?.measureIndex === 'kg' ? '0.25' : selectedPurchaseStockItem?.measureIndex === 'litre' ? '0.5' : 'any'}
-                      placeholder="0"
-                      value={purchasedQty === 0 ? '' : purchasedQty}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => {
-                        const { numValue } = sanitizeNumericChange(e, !isPurchasePiece);
-                        setPurchasedQty(isPurchasePiece ? Math.round(numValue) : numValue);
-                      }}
-                      className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-slate-700 dark:text-slate-300">New Purchase Unit Rate (₹)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      placeholder="0.00"
-                      value={purchasedUnitPrice === 0 ? '' : purchasedUnitPrice}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => {
-                        const { numValue } = sanitizeNumericChange(e, true);
-                        setPurchasedUnitPrice(numValue);
-                      }}
-                      className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                    />
-                  </div>
-                </div>
-
-                {/* Live Purchase & Weighted Average Price Preview */}
-                {livePurchasePreview && selectedPurchaseStockItem && (
-                  <div className="bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-3 space-y-1.5 text-xs">
-                    <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                      <span>Purchase Total:</span>
-                      <strong className="text-slate-900 dark:text-white">
-                        ₹{livePurchasePreview.lineTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                      </strong>
-                    </div>
-                    <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                      <span>New Stock Balance:</span>
-                      <strong className="text-emerald-700 dark:text-emerald-300">
-                        {livePurchasePreview.newStock} {selectedPurchaseStockItem.measureIndex}
-                      </strong>
-                    </div>
-                    <div className="flex justify-between text-slate-600 dark:text-slate-300 pt-1 border-t border-emerald-200/70 dark:border-emerald-800/70">
-                      <span>New Weighted Avg Price:</span>
-                      <strong className="text-orange-600 dark:text-orange-400">
-                        ₹{livePurchasePreview.newAvgPrice.toFixed(2)} / {selectedPurchaseStockItem.measureIndex}
-                      </strong>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
-                  <button
-                    onClick={() => setIsPurchaseModalOpen(false)}
-                    className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleRecordPurchase}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition"
-                  >
-                    Apply & Recalculate Price
-                  </button>
+                <label className="font-bold text-slate-700 dark:text-slate-300">New Qty Purchased</label>
+                <NumericInput
+                  allowDecimal={!isPurchasePiece}
+                  min={0}
+                  blankWhenZero
+                  placeholder="0"
+                  value={purchasedQty}
+                  onChange={(numValue) => setPurchasedQty(isPurchasePiece ? Math.round(numValue) : numValue)}
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300">New Purchase Unit Rate (₹)</label>
+                <NumericInput
+                  allowDecimal
+                  min={0}
+                  blankWhenZero
+                  placeholder="0.00"
+                  value={purchasedUnitPrice}
+                  onChange={setPurchasedUnitPrice}
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                />
               </div>
             </div>
+
+            {/* Live Purchase & Weighted Average Price Preview */}
+            {livePurchasePreview && selectedPurchaseStockItem && (
+              <div className="bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-3 space-y-1.5 text-xs">
+                <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                  <span>Purchase Total:</span>
+                  <strong className="text-slate-900 dark:text-white">
+                    ₹{livePurchasePreview.lineTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                  </strong>
+                </div>
+                <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                  <span>New Stock Balance:</span>
+                  <strong className="text-emerald-700 dark:text-emerald-300">
+                    {livePurchasePreview.newStock} {selectedPurchaseStockItem.measureIndex}
+                  </strong>
+                </div>
+                <div className="flex justify-between text-slate-600 dark:text-slate-300 pt-1 border-t border-emerald-200/70 dark:border-emerald-800/70">
+                  <span>New Weighted Avg Price:</span>
+                  <strong className="text-orange-600 dark:text-orange-400">
+                    ₹{livePurchasePreview.newAvgPrice.toFixed(2)} / {selectedPurchaseStockItem.measureIndex}
+                  </strong>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Modal: Add New Stock Item */}
       {isNewItemModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setIsNewItemModalOpen(false)}
+        <ModalShell
+          title="Add New Stock Item"
+          onClose={() => setIsNewItemModalOpen(false)}
+          maxWidthClass="max-w-md"
+          footer={
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsNewItemModalOpen(false)}
+                className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleAddNewItem}
+                className="px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition"
+              >
+                Save Stock Item
+              </button>
+            </div>
+          }
         >
-          <div
-            className="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-black text-slate-900 dark:text-white">Add New Stock Item</h3>
-            <div className="space-y-3 text-xs">
+          <div className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 dark:text-slate-300">Item Name</label>
+              <input
+                type="text"
+                placeholder="e.g. Sabudana (Tapioca Pearls)"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 dark:text-slate-300">Brand</label>
+              <input
+                type="text"
+                placeholder="e.g. Rajdhani"
+                value={newBrand}
+                onChange={(e) => setNewBrand(e.target.value)}
+                className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300">Item Name</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Sabudana (Tapioca Pearls)"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                <label className="font-bold text-slate-700 dark:text-slate-300">Category</label>
+                <select
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value as StockCategory)}
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                >
+                  {categories.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300">Measure Index</label>
+                <select
+                  value={newMeasureIndex}
+                  onChange={(e) => {
+                    const val = e.target.value as MeasureIndex;
+                    setNewMeasureIndex(val);
+                    if (val === 'piece' && newStock) {
+                      setNewStock(Math.round(newStock));
+                    }
+                  }}
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                >
+                  <option value="kg">kg</option>
+                  <option value="litre">litre</option>
+                  <option value="piece">piece</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300">Unit Price (₹)</label>
+                <NumericInput
+                  allowDecimal
+                  min={0}
+                  blankWhenZero
+                  placeholder="0.00"
+                  value={newPrice}
+                  onChange={setNewPrice}
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
                 />
               </div>
-
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300">Brand</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Rajdhani"
-                  value={newBrand}
-                  onChange={(e) => setNewBrand(e.target.value)}
-                  className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                <label className="font-bold text-slate-700 dark:text-slate-300">Opening Stock</label>
+                <NumericInput
+                  allowDecimal={newMeasureIndex !== 'piece'}
+                  min={0}
+                  blankWhenZero
+                  placeholder="0"
+                  value={newStock}
+                  onChange={(numValue) => {
+                    const isPiece = newMeasureIndex === 'piece';
+                    setNewStock(isPiece ? Math.round(numValue) : numValue);
+                  }}
+                  className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
                 />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Category</label>
-                  <select
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value as StockCategory)}
-                    className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                  >
-                    {categories.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Measure Index</label>
-                  <select
-                    value={newMeasureIndex}
-                    onChange={(e) => {
-                      const val = e.target.value as MeasureIndex;
-                      setNewMeasureIndex(val);
-                      if (val === 'piece' && newStock) {
-                        setNewStock(Math.round(newStock));
-                      }
-                    }}
-                    className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                  >
-                    <option value="kg">kg</option>
-                    <option value="litre">litre</option>
-                    <option value="piece">piece</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Unit Price (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    placeholder="0.00"
-                    value={newPrice === 0 ? '' : newPrice}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => {
-                      const { numValue } = sanitizeNumericChange(e, true);
-                      setNewPrice(numValue);
-                    }}
-                    className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Opening Stock</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step={newMeasureIndex === 'piece' ? '1' : newMeasureIndex === 'kg' ? '0.25' : newMeasureIndex === 'litre' ? '0.5' : 'any'}
-                    placeholder="0"
-                    value={newStock === 0 ? '' : newStock}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => {
-                      const isPiece = newMeasureIndex === 'piece';
-                      const { numValue } = sanitizeNumericChange(e, !isPiece);
-                      setNewStock(isPiece ? Math.round(numValue) : numValue);
-                    }}
-                    className="w-full mt-1 p-2 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
-                <button
-                  onClick={() => setIsNewItemModalOpen(false)}
-                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleAddNewItem}
-                  className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition"
-                >
-                  Save Stock Item
-                </button>
               </div>
             </div>
           </div>
-        </div>
+        </ModalShell>
       )}
     </div>
   );
