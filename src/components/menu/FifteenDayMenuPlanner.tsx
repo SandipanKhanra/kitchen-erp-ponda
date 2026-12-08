@@ -1027,7 +1027,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
         </div>
       </div>
 
-      {/* Top Banner: Maker-Checker Approval Status */}
+      {/* Top Banner: Menu Approval Status */}
       <div
         className={`p-4 sm:p-5 rounded-3xl transition-all backdrop-blur-md ${
           isApproved
@@ -1152,7 +1152,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
             </div>
           </div>
 
-          {/* Maker-Checker Action Buttons & Audit Trail */}
+          {/* Action Buttons & Audit Trail */}
           <div className={`${isBannerOpenMobile ? 'flex' : 'hidden desk:flex'} flex-wrap items-center gap-2 text-xs`}>
             {/* Update button: hidden for regular users when menu is approved */}
             {!isLockedForUser && (
@@ -1174,7 +1174,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
             <button
               onClick={() => openAuditModal('menu_planner')}
               className="flex items-center space-x-1.5 modern-btn-secondary text-slate-700 dark:text-slate-300 px-3.5 py-2 rounded-xl font-bold hover:bg-slate-100/90 dark:hover:bg-slate-800/90 shadow-sm"
-              title="View revision and Maker-Checker approval history"
+              title="View revision and menu approval history"
             >
               <History className="w-4 h-4 text-orange-500" />
               <span>Audit History</span>
@@ -1204,7 +1204,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                 `👤 *Updated By:* ${currentUser.name}`,
                 '⏳ *Status:* Pending Admin Approval',
                 '',
-                '_Under Maker-Checker policy, another Center Admin must review and approve this menu before it is locked._',
+                '_Please have another Center Admin review and approve this menu plan before it is finalized._',
                 '',
                 '🔗 *Review & Approve Menu:*',
                 `${baseUrl}/menu-planner`,

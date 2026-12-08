@@ -17,7 +17,7 @@ export const isEmailJsConfigured = Boolean(
 );
 
 /**
- * Generates a responsive, email-client-safe HTML email for Maker-Checker menu approval.
+ * Generates a responsive, email-client-safe HTML email for menu approval.
  */
 export function buildMenuApprovalEmailHtml(params: {
   recipientName: string;
@@ -48,7 +48,7 @@ export function buildMenuApprovalEmailHtml(params: {
           <tr>
             <td style="background:linear-gradient(135deg,#f97316,#f59e0b);padding:26px 32px;text-align:center;">
               <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#ffedd5;margin-bottom:6px;">
-                Maker-Checker Menu Governance
+                Menu Approval Request
               </div>
               <h1 style="margin:0;font-size:22px;font-weight:800;color:#ffffff;">
                 Ponda Kitchen ERP
@@ -88,7 +88,7 @@ export function buildMenuApprovalEmailHtml(params: {
               </table>
 
               <p style="margin:0;font-size:12px;color:#64748b;">
-                Under Maker-Checker policy, another Center Admin must review and approve this menu before it is locked.
+                Another Center Admin must review and approve this menu plan before it is finalized.
               </p>
             </td>
           </tr>

@@ -61,7 +61,7 @@ interface KitchenContextType {
   programs: Program[];
   saveProgram: (program: Program) => Promise<void>;
   deleteProgram: (id: string) => Promise<void>;
-  // 15-Day Menu Plans (Multi-Plan Advance Scheduling) & Maker-Checker Workflow
+  // 15-Day Menu Plans (Multi-Plan Advance Scheduling) & Approval Workflow
   menuPlans: FifteenDayMenuPlan[];
   activeMenuPlan: FifteenDayMenuPlan;
   selectedPlanId: string;
@@ -184,7 +184,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Center-scoped Weekly Dinner Programs
   const [programs, setPrograms] = useState<Program[]>([]);
 
-  // Multi-Plan 15-Day Menu Schedule with Maker-Checker
+  // Multi-Plan 15-Day Menu Schedule with Admin Review
   const [menuPlans, setMenuPlans] = useState<FifteenDayMenuPlan[]>(() => [
     createEmpty15DayMenu(currentCenter.id || 'default'),
   ]);
@@ -768,7 +768,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
 
     // If edited by sadmin, the menu is immediately approved and does NOT need approval again.
-    // If edited by any other user or normal admin, reset status to pending_approval under Maker-Checker.
+    // If edited by any other user or normal admin, reset status to pending_approval for admin review.
     const isEditedBySAdmin = currentUser.role === 'sadmin' || isSAdmin;
 
     const updatedPlan: FifteenDayMenuPlan = {
@@ -812,7 +812,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
             options.auditSummary ||
             (isEditedBySAdmin
               ? `Updated 15-day menu plan "${plan.title}". Auto-approved directly by Super Admin (no re-approval required).`
-              : `Updated 15-day menu plan "${plan.title}". Status set to pending_approval under Maker-Checker governance.`),
+              : `Updated 15-day menu plan "${plan.title}". Status set to pending_approval for admin review.`),
         },
       });
 
@@ -891,7 +891,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  // Maker-Checker Dual-Approval Rule
+  // Dual-Approval Rule
   // If created by admin A -> Only admin B (different admin in same center) can approve!
   const canApprovePlan = (plan: FifteenDayMenuPlan): boolean => {
     if (isSAdmin) return true; // Super admin can override
@@ -910,7 +910,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!canApprovePlan(targetPlan)) {
       return {
         success: false,
-        error: 'Maker-Checker policy violation: You cannot approve a menu plan created or modified by yourself. Another admin must review and approve it.',
+        error: 'You cannot approve a menu plan created or modified by yourself. Please ask another admin to review and approve it.',
       };
     }
 
@@ -944,7 +944,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
       performedByName: currentUser.name,
       performedByRole: currentUser.role,
       details: {
-        summary: `Maker-Checker approval: Officially approved 15-day menu plan "${approvedPlan.title}" by ${currentUser.name} (${approverRoleTitle}). Menu is live and approved.`,
+        summary: `Approved 15-day menu plan "${approvedPlan.title}" by ${currentUser.name} (${approverRoleTitle}). Menu is live and approved.`,
       },
     });
 
@@ -982,7 +982,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
       performedByName: currentUser.name,
       performedByRole: currentUser.role,
       details: {
-        summary: `Maker-Checker rejection: Menu plan "${rejectedPlan.title}" rejected by ${currentUser.name}. Reason: "${reason}"`,
+        summary: `Rejected 15-day menu plan "${rejectedPlan.title}" by ${currentUser.name}. Reason: "${reason}"`,
         notes: reason,
       },
     });

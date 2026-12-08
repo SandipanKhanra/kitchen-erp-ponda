@@ -173,7 +173,7 @@ export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
         };
       case 'MENU_PLAN_APPROVE':
         return {
-          label: 'Maker-Checker Approved',
+          label: 'Menu Approved',
           classes: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/80 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 font-extrabold',
           icon: CheckCircle2,
         };
@@ -222,7 +222,7 @@ export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Center-specific revision history for stock adjustments, weighted average purchases, menu &amp; pattern updates, and Maker-Checker approvals.
+                Center-specific revision history for stock adjustments, weighted average purchases, menu &amp; pattern updates, and menu approvals.
               </p>
             </div>
           </div>
