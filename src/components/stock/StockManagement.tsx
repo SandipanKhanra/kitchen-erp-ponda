@@ -21,6 +21,7 @@ import {
 import { Pagination } from '../common/Pagination';
 import { NumericInput } from '../common/NumericInput';
 import { ModalShell } from '../common/ModalShell';
+import { BrandSelectorInput } from '../common/BrandSelectorInput';
 import { useModalClose } from '../../hooks/useModalClose';
 
 export const StockManagement: React.FC = () => {
@@ -476,13 +477,16 @@ export const StockManagement: React.FC = () => {
                       </div>
                       <div>
                         <label className="text-[10px] font-bold text-slate-500">Brand</label>
-                        <input
-                          type="text"
-                          value={editBrand}
-                          onChange={(e) => setEditBrand(e.target.value)}
-                          placeholder="Generic"
-                          className="w-full mt-0.5 p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-xs font-bold"
-                        />
+                        <div className="mt-0.5">
+                          <BrandSelectorInput
+                            compact
+                            value={editBrand}
+                            onChange={setEditBrand}
+                            category={editCategory}
+                            stockItems={stockItems}
+                            placeholder="Generic"
+                          />
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -621,13 +625,16 @@ export const StockManagement: React.FC = () => {
                           )}
                         </div>
                         {isEditing ? (
-                          <input
-                            type="text"
-                            value={editBrand}
-                            onChange={(e) => setEditBrand(e.target.value)}
-                            placeholder="Generic"
-                            className="mt-1 w-32 p-1 rounded-lg border border-orange-300 dark:border-orange-700 dark:bg-slate-900 text-[11px] font-semibold"
-                          />
+                          <div className="mt-1 w-48">
+                            <BrandSelectorInput
+                              compact
+                              value={editBrand}
+                              onChange={setEditBrand}
+                              category={editCategory}
+                              stockItems={stockItems}
+                              placeholder="Generic"
+                            />
+                          </div>
                         ) : (
                           <div className="text-[11px] text-slate-400">{item.brand || 'Generic'}</div>
                         )}
@@ -904,13 +911,15 @@ export const StockManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300">Brand</label>
-              <input
-                type="text"
-                placeholder="e.g. Rajdhani"
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                Brand (ISKCON / Sattvic Standards or Custom)
+              </label>
+              <BrandSelectorInput
                 value={newBrand}
-                onChange={(e) => setNewBrand(e.target.value)}
-                className="w-full mt-1 p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-900 dark:text-white"
+                onChange={setNewBrand}
+                category={newCategory}
+                stockItems={stockItems}
+                placeholder="Search or type brand (e.g. ISKCON Govinda's, Tata Sampann)..."
               />
             </div>
 

@@ -10,6 +10,7 @@ import { STOCK_CATEGORIES, inferStockCategory, groupStockItemsByCategory } from 
 import { Pagination } from '../common/Pagination';
 import { NumericInput } from '../common/NumericInput';
 import { ModalShell } from '../common/ModalShell';
+import { BrandSelectorInput } from '../common/BrandSelectorInput';
 import { useModalClose } from '../../hooks/useModalClose';
 import {
   computePersonsFromPortion,
@@ -55,6 +56,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
       customName?: string;
       customCategory?: StockCategory;
       customCategoryPinned?: boolean;
+      customBrand?: string;
     }>
   >([]);
 
@@ -224,7 +226,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 : 'kg';
             const created = await addNewStockItem({
               name: cleanName,
-              brand: 'Generic',
+              brand: (ing.customBrand || '').trim() || 'Generic',
               category: ing.customCategory || inferStockCategory(cleanName),
               measureIndex,
               price: 0,
@@ -983,7 +985,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                           }}
                           title="Ingredient stock category"
                           aria-label="Ingredient stock category"
-                          className="col-span-2 sm:col-span-5 w-full min-w-0 h-10 sm:h-9 px-2.5 border border-orange-300 dark:border-orange-700 rounded-xl bg-white dark:bg-slate-900 text-orange-800 dark:text-orange-300 text-xs font-bold cursor-pointer"
+                          className="col-span-2 sm:col-span-6 w-full min-w-0 h-10 sm:h-9 px-2.5 border border-orange-300 dark:border-orange-700 rounded-xl bg-white dark:bg-slate-900 text-orange-800 dark:text-orange-300 text-xs font-bold cursor-pointer"
                         >
                           {STOCK_CATEGORIES.map((cat) => (
                             <option key={cat} value={cat}>
@@ -991,6 +993,22 @@ export const RecipeAndPatternManagement: React.FC = () => {
                             </option>
                           ))}
                         </select>
+
+                        <div className="col-span-2 sm:col-span-6 w-full min-w-0">
+                          <BrandSelectorInput
+                            compact
+                            value={ing.customBrand || ''}
+                            onChange={(val) => {
+                              const copy = [...ingredientsList];
+                              copy[idx].customBrand = val;
+                              setIngredientsList(copy);
+                            }}
+                            category={ing.customCategory || 'Grocery'}
+                            stockItems={stockItems}
+                            placeholder="Brand (e.g. Tata Sampann, Gowardhan)"
+                            aria-label="Ingredient brand"
+                          />
+                        </div>
 
                         <NumericInput
                           value={ing.quantity}
@@ -1003,7 +1021,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                             setIngredientsList(copy);
                           }}
                           placeholder="0"
-                          className="col-span-1 sm:col-span-4 w-full min-w-0 h-10 sm:h-9 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white text-sm sm:text-xs font-semibold"
+                          className="col-span-1 sm:col-span-6 w-full min-w-0 h-10 sm:h-9 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white text-sm sm:text-xs font-semibold"
                         />
 
                         <select
@@ -1017,7 +1035,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
                             }
                             setIngredientsList(copy);
                           }}
-                          className="col-span-1 sm:col-span-3 w-full min-w-0 h-10 sm:h-9 px-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white text-sm sm:text-xs font-bold cursor-pointer"
+                          className="col-span-1 sm:col-span-6 w-full min-w-0 h-10 sm:h-9 px-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white text-sm sm:text-xs font-bold cursor-pointer"
                           title="Measuring index for this ingredient (kg, litre, etc.)"
                         >
                           <option value="kg">kg</option>
