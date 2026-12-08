@@ -71,10 +71,10 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         badge: 'Step 1 • Planning',
         title: '15-Day Menu Planner (Stock-First & Variety)',
         description:
-          'Plan up to 6 non-overlapping 15-day cycles (3 months ahead). Auto-Fill prioritizes existing & Use-First grocery stock while preventing dish repeats, Ekadashi violations, and previous-cycle Day 15 rollovers.',
+          'Plan up to 6 non-overlapping 15-day cycles (3 months ahead). Auto-Fill 2 Weeks resets default headcounts (15/10/15/10/30) and prioritizes existing & Use-First stock without dish repeats or Ekadashi violations.',
         tips: [
-          'In "Add Menus", menus are ranked live by In-Stock % and Freshness so you consume existing pantry stock first.',
-          'Use "+ Plan New Cycle" for advance dates, and click "Update" to save and notify admins (approved plans clear draft warnings).',
+          'Use "Schedule Patterns" to bulk-apply Light, Medium, or Heavy patterns across selected days and meals.',
+          'Use "Add Menus" for individual picks ranked by In-Stock % and Freshness, then click "Update" to save and notify admins.',
         ],
         icon: Flame,
         accentClass: 'from-orange-500 to-rose-500',
@@ -85,10 +85,10 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         badge: 'Step 2 • Menus',
         title: 'Menu Patterns',
         description:
-          'Create Vaishnava menus with Base Yield in per person, piece, litre, or kg, bundle them into Light/Medium/Heavy or General/Special Patterns, and auto-convert batch yields to exact per-person portions.',
+          'Create, edit, or delete Vaishnava menus with General/Special categories and Base Yield in per person, piece, litre, or kg, and bundle them into Light/Medium/Heavy Patterns.',
         tips: [
-          'For litre, kg, or piece menus, simply enter how many People Fed that batch serves and the per-person portion auto-calculates.',
-          'Tag menus and patterns as General or Special; custom ingredients automatically initialize in Stock.',
+          'Ingredients are grouped by Grocery, Vegetables, Fruits & Dairy, with searchable ISKCON & Sattvic brand options.',
+          'For litre, kg, or piece menus, enter People Fed to auto-calculate exact per-person portions.',
         ],
         icon: Layers,
         accentClass: 'from-amber-500 to-orange-500',
@@ -110,13 +110,13 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
       },
       {
         id: 'daywise_shopping',
-        badge: 'Step 3 • Procurement',
+        badge: 'Step 4 • Procurement',
         title: 'Day-wise & Shopping List',
         description:
-          'Automatically calculates exact daily ingredient requirements, per-plate costs, and net quantities to buy after deducting your current stock.',
+          'Calculates exact daily ingredient requirements, per-plate costs, and net quantities to buy after deducting your current stock—with meal-wise & day-wise confirmation before deducting inventory.',
         tips: [
-          'Switch between "Shopping List" and "Daily Usage & Costs" anytime.',
-          'Export a clean Purchase Order (CSV) with one click.',
+          'Confirm individual meals or full days with actual quantities to deduct stock (with Revert support if needed).',
+          'Export a clean Purchase Order (CSV) from the Shopping List tab with one click.',
         ],
         icon: ShoppingBag,
         accentClass: 'from-emerald-500 to-teal-500',
@@ -124,13 +124,13 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
       },
       {
         id: 'stock',
-        badge: 'Step 4 • Inventory',
+        badge: 'Step 5 • Inventory',
         title: 'Stock & Price Adjuster',
         description:
-          'Monitor inventory value, flag surplus or existing grocery items as "Use First", adjust counts inline, and record purchases with live Moving Weighted Average pricing.',
+          'Monitor inventory value, search & pick ISKCON/Sattvic brands, flag surplus items as "Use First", and adjust stock, category, brand, or Moving Weighted Average prices inline.',
         tips: [
           'Click "Use First" on any grocery item row to prioritize consuming it first in 15-day menu suggestions.',
-          'Click "Purchase" to preview weighted average prices, or use the Low Stock / Missing Price KPI filters.',
+          'Click "Adjust" to update stock, price, Category, or Brand inline, or "Purchase" to preview weighted averages.',
         ],
         icon: Package,
         accentClass: 'from-teal-500 to-cyan-500',
@@ -138,7 +138,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
       },
       {
         id: 'vaishnava_calendar',
-        badge: 'Step 5 • Calendar',
+        badge: 'Step 6 • Calendar',
         title: 'Vaishnava Calendar',
         description:
           'View Ekadashi dates, Parana break-fast windows, and Vaishnava Acharya appearance/disappearance days powered by the GCAL engine.',
@@ -157,9 +157,10 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         badge: 'Admin Tools',
         title: 'Center Cost Analytics & Devotees',
         description:
-          'Inspect monthly and previous-day kitchen costs, export cost ledgers, manage devotee Admin roles in your center, or request new centers.',
+          'Approve newly registered devotees for your center, inspect monthly and previous-day kitchen costs, export cost ledgers, or request new centers.',
         tips: [
-          'Use the "Yesterday", "Last 7 Days", or "Pick Date" filters to audit past costs.',
+          'Review Pending Devotee Approvals at the top before devotees can create plans.',
+          'Use "Yesterday", "Last 7 Days", or "Pick Date" filters to audit past costs.',
         ],
         icon: UserCheck,
         accentClass: 'from-indigo-500 to-purple-500',
