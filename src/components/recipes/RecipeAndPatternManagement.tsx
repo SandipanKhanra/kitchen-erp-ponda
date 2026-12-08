@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useKitchen } from '../../context/KitchenContext';
 import { useToast } from '../../context/ToastContext';
 import { Plus, Trash2, Layers, Utensils, Sparkles, Check, Edit3, Search, History, Building2, ChevronDown } from 'lucide-react';
 import { Recipe, MenuPattern, Occasion, MealType, RecipeType, MeasurableIndex, PatternIntensity, MenuCategory } from '../../types/recipe';
+import { StockCategory } from '../../types/stock';
 import { MEAL_TYPES, PATTERN_INTENSITY_BADGE } from '../../config/constants';
+import { STOCK_CATEGORIES, inferStockCategory, groupStockItemsByCategory } from '../../utils/stockCategories';
 import { Pagination } from '../common/Pagination';
 import { NumericInput } from '../common/NumericInput';
 import { ModalShell } from '../common/ModalShell';
@@ -45,7 +47,18 @@ export const RecipeAndPatternManagement: React.FC = () => {
   const [prepTime, setPrepTime] = useState<number>(15);
   const [cookTime, setCookTime] = useState<number>(30);
   const [description, setDescription] = useState('');
-  const [ingredientsList, setIngredientsList] = useState<Array<{ ingredientId: string; quantity: number; unit: string; customName?: string }>>([]);
+  const [ingredientsList, setIngredientsList] = useState<
+    Array<{
+      ingredientId: string;
+      quantity: number;
+      unit: string;
+      customName?: string;
+      customCategory?: StockCategory;
+      customCategoryPinned?: boolean;
+    }>
+  >([]);
+
+  const groupedStockItems = useMemo(() => groupStockItemsByCategory(stockItems), [stockItems]);
 
   // New / Edit Pattern Form state
   const [isPatternModalOpen, setIsPatternModalOpen] = useState(false);
@@ -144,6 +157,8 @@ export const RecipeAndPatternManagement: React.FC = () => {
           quantity: 1,
           unit: 'kg',
           customName: '',
+          customCategory: 'Grocery',
+          customCategoryPinned: false,
         },
       ]);
       return;
@@ -210,7 +225,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
             const created = await addNewStockItem({
               name: cleanName,
               brand: 'Generic',
-              category: 'Grocery',
+              category: ing.customCategory || inferStockCategory(cleanName),
               measureIndex,
               price: 0,
               currentStock: 0,
@@ -719,7 +734,7 @@ export const RecipeAndPatternManagement: React.FC = () => {
         <ModalShell
           title={editingRecipeId ? 'Edit Menu' : 'Add New Menu'}
           subtitle="Configure meal type, base yield, and ingredient quantities."
-          maxWidthClass="max-w-lg"
+          maxWidthClass="max-w-xl"
           onClose={() => setIsRecipeModalOpen(false)}
           footer={
             <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
@@ -907,23 +922,27 @@ export const RecipeAndPatternManagement: React.FC = () => {
                   </p>
                 )}
 
-                {ingredientsList.map((ing, idx) => (
-                  <div
-                    key={idx}
-                    className="p-2 sm:p-0 rounded-2xl sm:rounded-none bg-slate-50/80 sm:bg-transparent dark:bg-slate-800/40 sm:dark:bg-transparent border sm:border-0 border-slate-200/80 dark:border-slate-700/70 flex flex-col sm:flex-row gap-2 sm:items-center"
-                  >
-                    {ing.ingredientId === '__custom__' ? (
-                      <div className="flex-1 min-w-0 flex items-center gap-1.5">
+                {ingredientsList.map((ing, idx) =>
+                  ing.ingredientId === '__custom__' ? (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-2xl bg-orange-50/50 dark:bg-slate-800/60 border border-orange-200/80 dark:border-orange-900/50 space-y-2"
+                    >
+                      <div className="flex items-center gap-2">
                         <input
                           type="text"
-                          placeholder="Ingredient name (e.g. Basmati Rice)"
+                          placeholder="Ingredient name (e.g. Tomato, Paneer)"
                           value={ing.customName || ''}
                           onChange={(e) => {
+                            const nextName = e.target.value;
                             const copy = [...ingredientsList];
-                            copy[idx].customName = e.target.value;
+                            copy[idx].customName = nextName;
+                            if (!copy[idx].customCategoryPinned) {
+                              copy[idx].customCategory = inferStockCategory(nextName);
+                            }
                             setIngredientsList(copy);
                           }}
-                          className="w-full h-10 sm:h-9 px-2.5 border border-orange-300 dark:border-orange-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
+                          className="flex-1 min-w-0 h-10 sm:h-9 px-2.5 border border-orange-300 dark:border-orange-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white text-sm sm:text-xs"
                         />
                         {stockItems.length > 0 && (
                           <button
@@ -932,16 +951,91 @@ export const RecipeAndPatternManagement: React.FC = () => {
                               const copy = [...ingredientsList];
                               copy[idx].ingredientId = stockItems[0].id;
                               copy[idx].customName = undefined;
+                              copy[idx].customCategory = undefined;
+                              copy[idx].customCategoryPinned = undefined;
                               setIngredientsList(copy);
                             }}
-                            className="h-10 sm:h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-orange-500 flex-shrink-0"
+                            className="h-10 sm:h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-orange-500 flex-shrink-0"
                             title="Switch to existing stock item"
                           >
                             List
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setIngredientsList(ingredientsList.filter((_, i) => i !== idx))}
+                          className="w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center text-slate-400 hover:text-rose-500 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 transition flex-shrink-0"
+                          title="Remove ingredient"
+                          aria-label="Remove ingredient"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
-                    ) : (
+
+                      <div className="grid grid-cols-2 sm:grid-cols-12 gap-2">
+                        <select
+                          value={ing.customCategory || 'Grocery'}
+                          onChange={(e) => {
+                            const copy = [...ingredientsList];
+                            copy[idx].customCategory = e.target.value as StockCategory;
+                            copy[idx].customCategoryPinned = true;
+                            setIngredientsList(copy);
+                          }}
+                          title="Ingredient stock category"
+                          aria-label="Ingredient stock category"
+                          className="col-span-2 sm:col-span-5 w-full min-w-0 h-10 sm:h-9 px-2.5 border border-orange-300 dark:border-orange-700 rounded-xl bg-white dark:bg-slate-900 text-orange-800 dark:text-orange-300 text-xs font-bold cursor-pointer"
+                        >
+                          {STOCK_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </select>
+
+                        <NumericInput
+                          value={ing.quantity}
+                          allowDecimal={ing.unit !== 'piece'}
+                          min={0}
+                          onChange={(numValue) => {
+                            const isPiece = ing.unit === 'piece';
+                            const copy = [...ingredientsList];
+                            copy[idx].quantity = isPiece ? Math.round(numValue) : numValue;
+                            setIngredientsList(copy);
+                          }}
+                          placeholder="0"
+                          className="col-span-1 sm:col-span-4 w-full min-w-0 h-10 sm:h-9 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white text-sm sm:text-xs font-semibold"
+                        />
+
+                        <select
+                          value={ing.unit || 'kg'}
+                          onChange={(e) => {
+                            const copy = [...ingredientsList];
+                            const chosenUnit = e.target.value;
+                            copy[idx].unit = chosenUnit;
+                            if (chosenUnit === 'piece' && copy[idx].quantity) {
+                              copy[idx].quantity = Math.round(copy[idx].quantity);
+                            }
+                            setIngredientsList(copy);
+                          }}
+                          className="col-span-1 sm:col-span-3 w-full min-w-0 h-10 sm:h-9 px-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white text-sm sm:text-xs font-bold cursor-pointer"
+                          title="Measuring index for this ingredient (kg, litre, etc.)"
+                        >
+                          <option value="kg">kg</option>
+                          <option value="g">g</option>
+                          <option value="litre">litre</option>
+                          <option value="ml">ml</option>
+                          <option value="piece">piece</option>
+                          <option value="cup">cup</option>
+                          <option value="tbsp">tbsp</option>
+                          <option value="tsp">tsp</option>
+                        </select>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      key={idx}
+                      className="p-2.5 sm:p-0 rounded-2xl sm:rounded-none bg-slate-50/80 sm:bg-transparent dark:bg-slate-800/40 sm:dark:bg-transparent border sm:border-0 border-slate-200/80 dark:border-slate-700/70 flex flex-col sm:flex-row gap-2 sm:items-center"
+                    >
                       <select
                         value={ing.ingredientId}
                         onChange={(e) => {
@@ -949,6 +1043,8 @@ export const RecipeAndPatternManagement: React.FC = () => {
                           if (e.target.value === '__custom__') {
                             copy[idx].ingredientId = '__custom__';
                             copy[idx].customName = '';
+                            copy[idx].customCategory = 'Grocery';
+                            copy[idx].customCategoryPinned = false;
                           } else {
                             const chosen = stockItems.find((s) => s.id === e.target.value);
                             copy[idx].ingredientId = e.target.value;
@@ -958,69 +1054,73 @@ export const RecipeAndPatternManagement: React.FC = () => {
                           }
                           setIngredientsList(copy);
                         }}
-                        className="w-full sm:flex-1 sm:min-w-[140px] h-10 sm:h-9 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
+                        className="w-full sm:flex-1 min-w-0 h-10 sm:h-9 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs"
                       >
-                        {stockItems.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name} ({s.category})
-                          </option>
+                        {groupedStockItems.map((group) => (
+                          <optgroup key={group.category} label={group.category}>
+                            {group.items.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </optgroup>
                         ))}
                         <option value="__custom__">+ Type New Ingredient...</option>
                       </select>
-                    )}
 
-                    <div className="flex items-center gap-2">
-                      <NumericInput
-                        value={ing.quantity}
-                        allowDecimal={ing.unit !== 'piece'}
-                        min={0}
-                        onChange={(numValue) => {
-                          const isPiece = ing.unit === 'piece';
-                          const copy = [...ingredientsList];
-                          copy[idx].quantity = isPiece ? Math.round(numValue) : numValue;
-                          setIngredientsList(copy);
-                        }}
-                        placeholder="0"
-                        className="flex-1 sm:flex-none sm:w-20 h-10 sm:h-9 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs font-semibold"
-                      />
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <NumericInput
+                          value={ing.quantity}
+                          allowDecimal={ing.unit !== 'piece'}
+                          min={0}
+                          onChange={(numValue) => {
+                            const isPiece = ing.unit === 'piece';
+                            const copy = [...ingredientsList];
+                            copy[idx].quantity = isPiece ? Math.round(numValue) : numValue;
+                            setIngredientsList(copy);
+                          }}
+                          placeholder="0"
+                          className="flex-1 sm:flex-none sm:w-20 min-w-0 h-10 sm:h-9 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs font-semibold"
+                        />
 
-                      {/* Choose measuring index individually whether kg, litre, g, ml, piece, etc. */}
-                      <select
-                        value={ing.unit || 'kg'}
-                        onChange={(e) => {
-                          const copy = [...ingredientsList];
-                          const chosenUnit = e.target.value;
-                          copy[idx].unit = chosenUnit;
-                          if (chosenUnit === 'piece' && copy[idx].quantity) {
-                            copy[idx].quantity = Math.round(copy[idx].quantity);
-                          }
-                          setIngredientsList(copy);
-                        }}
-                        className="w-24 h-10 sm:h-9 px-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs font-bold cursor-pointer"
-                        title="Measuring index for this ingredient (kg, litre, etc.)"
-                      >
-                        <option value="kg">kg</option>
-                        <option value="g">g</option>
-                        <option value="litre">litre</option>
-                        <option value="ml">ml</option>
-                        <option value="piece">piece</option>
-                        <option value="cup">cup</option>
-                        <option value="tbsp">tbsp</option>
-                        <option value="tsp">tsp</option>
-                      </select>
+                        {/* Choose measuring index individually whether kg, litre, g, ml, piece, etc. */}
+                        <select
+                          value={ing.unit || 'kg'}
+                          onChange={(e) => {
+                            const copy = [...ingredientsList];
+                            const chosenUnit = e.target.value;
+                            copy[idx].unit = chosenUnit;
+                            if (chosenUnit === 'piece' && copy[idx].quantity) {
+                              copy[idx].quantity = Math.round(copy[idx].quantity);
+                            }
+                            setIngredientsList(copy);
+                          }}
+                          className="w-24 sm:w-20 h-10 sm:h-9 px-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 dark:text-white text-sm sm:text-xs font-bold cursor-pointer flex-shrink-0"
+                          title="Measuring index for this ingredient (kg, litre, etc.)"
+                        >
+                          <option value="kg">kg</option>
+                          <option value="g">g</option>
+                          <option value="litre">litre</option>
+                          <option value="ml">ml</option>
+                          <option value="piece">piece</option>
+                          <option value="cup">cup</option>
+                          <option value="tbsp">tbsp</option>
+                          <option value="tsp">tsp</option>
+                        </select>
 
-                      <button
-                        type="button"
-                        onClick={() => setIngredientsList(ingredientsList.filter((_, i) => i !== idx))}
-                        className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center text-slate-400 hover:text-rose-500 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 transition flex-shrink-0"
-                        title="Remove ingredient"
-                        aria-label="Remove ingredient"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => setIngredientsList(ingredientsList.filter((_, i) => i !== idx))}
+                          className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center text-slate-400 hover:text-rose-500 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 transition flex-shrink-0"
+                          title="Remove ingredient"
+                          aria-label="Remove ingredient"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                )}
               </div>
 
               <div>

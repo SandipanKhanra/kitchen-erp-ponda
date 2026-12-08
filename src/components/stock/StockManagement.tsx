@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useKitchen } from '../../context/KitchenContext';
 import { useToast } from '../../context/ToastContext';
 import { StockCategory, MeasureIndex, IngredientStockItem } from '../../types/stock';
+import { STOCK_CATEGORIES } from '../../utils/stockCategories';
 import { calculateWeightedAveragePrice } from '../../core/stockEngine';
 import {
   Package,
@@ -23,7 +24,7 @@ import { ModalShell } from '../common/ModalShell';
 import { useModalClose } from '../../hooks/useModalClose';
 
 export const StockManagement: React.FC = () => {
-  const { stockItems, recordStockPurchase, updateStockPrice, updateStockCount, toggleStockPriorityUse, addNewStockItem, openAuditModal } = useKitchen();
+  const { stockItems, recordStockPurchase, updateStockItemDetails, toggleStockPriorityUse, addNewStockItem, openAuditModal } = useKitchen();
   const { showToast } = useToast();
 
   const [selectedCat, setSelectedCat] = useState<string>('All');
@@ -37,6 +38,8 @@ export const StockManagement: React.FC = () => {
   const [focusedStockIdMobile, setFocusedStockIdMobile] = useState<string | null>(null);
   const [editStockQty, setEditStockQty] = useState<number>(0);
   const [editUnitPrice, setEditUnitPrice] = useState<number>(0);
+  const [editCategory, setEditCategory] = useState<StockCategory>('Grocery');
+  const [editBrand, setEditBrand] = useState<string>('Generic');
 
   const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
   const [selectedItemForPurchase, setSelectedItemForPurchase] = useState<string>(stockItems[0]?.id || '');
@@ -60,16 +63,18 @@ export const StockManagement: React.FC = () => {
     setEditingItemId(item.id);
     setEditStockQty(item.currentStock);
     setEditUnitPrice(item.price);
+    setEditCategory(item.category);
+    setEditBrand(item.brand || 'Generic');
   };
 
   const saveInlineEdit = async (item: IngredientStockItem) => {
     try {
-      if (editStockQty !== item.currentStock) {
-        await updateStockCount(item.id, editStockQty);
-      }
-      if (editUnitPrice !== item.price) {
-        await updateStockPrice(item.id, editUnitPrice);
-      }
+      await updateStockItemDetails(item.id, {
+        currentStock: editStockQty,
+        price: editUnitPrice,
+        category: editCategory,
+        brand: editBrand,
+      });
       setEditingItemId(null);
       showToast(`Updated "${item.name}"!`, 'success');
     } catch {
@@ -129,7 +134,7 @@ export const StockManagement: React.FC = () => {
   const [newPrice, setNewPrice] = useState<number>(0);
   const [newStock, setNewStock] = useState<number>(0);
 
-  const categories: StockCategory[] = ['Grocery', 'Vegetables', 'Fruits', 'Dairy'];
+  const categories = STOCK_CATEGORIES;
 
   const filtered = stockItems.filter((s) => {
     const matchCat = selectedCat === 'All' || s.category === selectedCat;
@@ -455,6 +460,30 @@ export const StockManagement: React.FC = () => {
                           className="w-full mt-0.5 p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-xs font-bold"
                         />
                       </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500">Category</label>
+                        <select
+                          value={editCategory}
+                          onChange={(e) => setEditCategory(e.target.value as StockCategory)}
+                          className="w-full mt-0.5 p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-xs font-bold"
+                        >
+                          {categories.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500">Brand</label>
+                        <input
+                          type="text"
+                          value={editBrand}
+                          onChange={(e) => setEditBrand(e.target.value)}
+                          placeholder="Generic"
+                          className="w-full mt-0.5 p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-xs font-bold"
+                        />
+                      </div>
                     </div>
                   ) : (
                     <div className="grid grid-cols-3 gap-2">
@@ -541,7 +570,7 @@ export const StockManagement: React.FC = () => {
 
         {/* Desktop Table */}
         <div className="hidden desk:block overflow-x-auto pb-1">
-          <table className="w-full text-left text-xs min-w-[760px]">
+          <table className="w-full text-left text-xs min-w-[820px]">
             <thead className="bg-slate-50/90 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold uppercase border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="px-5 py-4">Item Name</th>
@@ -591,12 +620,36 @@ export const StockManagement: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-400">{item.brand || 'Generic'}</div>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editBrand}
+                            onChange={(e) => setEditBrand(e.target.value)}
+                            placeholder="Generic"
+                            className="mt-1 w-32 p-1 rounded-lg border border-orange-300 dark:border-orange-700 dark:bg-slate-900 text-[11px] font-semibold"
+                          />
+                        ) : (
+                          <div className="text-[11px] text-slate-400">{item.brand || 'Generic'}</div>
+                        )}
                       </td>
                       <td className="px-5 py-3.5">
-                        <span className="bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded">
-                          {item.category}
-                        </span>
+                        {isEditing ? (
+                          <select
+                            value={editCategory}
+                            onChange={(e) => setEditCategory(e.target.value as StockCategory)}
+                            className="w-full min-w-[110px] p-1.5 rounded-lg border border-orange-400 dark:bg-slate-900 text-xs font-bold"
+                          >
+                            {categories.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded">
+                            {item.category}
+                          </span>
+                        )}
                       </td>
                       <td className="px-5 py-3.5 font-bold text-slate-800 dark:text-slate-200">
                         {isEditing ? (

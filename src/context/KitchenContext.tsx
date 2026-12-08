@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useMemo, useEffect, useRef } from 'react';
 import { useAuth } from './AuthContext';
-import { IngredientStockItem, StockAdjustmentEntry } from '../types/stock';
+import { IngredientStockItem, StockAdjustmentEntry, StockCategory } from '../types/stock';
 import { Recipe, MenuPattern, CalculatedRecipeCost } from '../types/recipe';
 import { Program } from '../types/program';
 import { FifteenDayMenuPlan, MealSlotKey } from '../types/menu';
@@ -41,6 +41,10 @@ interface KitchenContextType {
   }) => Promise<void>;
   updateStockPrice: (id: string, newPrice: number) => Promise<void>;
   updateStockCount: (id: string, newCount: number) => Promise<void>;
+  updateStockItemDetails: (
+    id: string,
+    patch: { currentStock?: number; price?: number; category?: StockCategory; brand?: string }
+  ) => Promise<void>;
   toggleStockPriorityUse: (id: string, priorityUse: boolean) => Promise<void>;
   addNewStockItem: (item: Omit<IngredientStockItem, 'id' | 'centerId' | 'updatedAt'>) => Promise<IngredientStockItem>;
   // Recipes (Isolated by Center, synced with Firebase)
@@ -495,6 +499,78 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
         summary: `Physical inventory count adjusted for "${item.name}": ${oldCount} → ${newCount} ${item.measureIndex}`,
         previousValue: oldCount,
         newValue: newCount,
+      },
+    });
+
+    setAuditLogs((prev) => [log, ...prev]);
+  };
+
+  const updateStockItemDetails = async (
+    id: string,
+    patch: { currentStock?: number; price?: number; category?: StockCategory; brand?: string }
+  ) => {
+    const item = stockMap.get(id);
+    if (!item) return;
+
+    const nextStock = patch.currentStock ?? item.currentStock;
+    const nextPrice = patch.price ?? item.price;
+    const nextCategory = patch.category ?? item.category;
+    const nextBrand = patch.brand !== undefined ? patch.brand.trim() || 'Generic' : item.brand;
+
+    const changes: string[] = [];
+    if (nextStock !== item.currentStock) {
+      changes.push(`stock ${item.currentStock} → ${nextStock} ${item.measureIndex}`);
+    }
+    if (nextPrice !== item.price) {
+      changes.push(`price ₹${item.price.toFixed(2)} → ₹${nextPrice.toFixed(2)}`);
+    }
+    if (nextCategory !== item.category) {
+      changes.push(`category ${item.category} → ${nextCategory}`);
+    }
+    if (nextBrand !== item.brand) {
+      changes.push(`brand "${item.brand}" → "${nextBrand}"`);
+    }
+    if (changes.length === 0) return;
+
+    const updatedItem: IngredientStockItem = {
+      ...item,
+      currentStock: nextStock,
+      price: nextPrice,
+      category: nextCategory,
+      brand: nextBrand,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setStockItems((prev) => prev.map((s) => (s.id === id ? updatedItem : s)));
+    await kitchenDbService.saveCenterStockItem(currentCenter.id, updatedItem);
+
+    const log = await kitchenDbService.logAuditAction({
+      centerId: currentCenter.id,
+      centerName: currentCenter.name,
+      category: 'stock',
+      actionType:
+        nextPrice !== item.price && nextStock === item.currentStock
+          ? 'STOCK_PRICE_UPDATE'
+          : 'STOCK_COUNT_UPDATE',
+      entityId: id,
+      entityName: item.name,
+      performedByUid: currentUser.uid,
+      performedByName: currentUser.name,
+      performedByRole: currentUser.role,
+      details: {
+        summary: `Updated "${item.name}": ${changes.join(', ')}`,
+        previousValue: {
+          currentStock: item.currentStock,
+          price: item.price,
+          category: item.category,
+          brand: item.brand,
+        },
+        newValue: {
+          currentStock: nextStock,
+          price: nextPrice,
+          category: nextCategory,
+          brand: nextBrand,
+        },
       },
     });
 
@@ -1513,6 +1589,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
         recordStockPurchase,
         updateStockPrice,
         updateStockCount,
+        updateStockItemDetails,
         toggleStockPriorityUse,
         addNewStockItem,
         recipes,
