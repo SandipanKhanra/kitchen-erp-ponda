@@ -905,22 +905,48 @@ export const RecipeAndPatternManagement: React.FC = () => {
                 </span>
               </label>
 
+              {/* Program Usage Category */}
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Program Usage Category
+                </label>
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  {(['General', 'Special'] as const).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setRecipeMenuCategory(cat)}
+                      className={`py-2 rounded-lg font-bold transition ${
+                        recipeMenuCategory === cat
+                          ? cat === 'Special'
+                            ? 'bg-purple-600 text-white shadow-sm'
+                            : 'bg-orange-500 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-slate-400 mt-1">
+                  {recipeMenuCategory === 'Special'
+                    ? 'Reserved for Special Programs only.'
+                    : 'Used across regular meals & General Programs.'}
+                </p>
+              </div>
+
               {/* Dynamic Ingredients List */}
               <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex justify-between items-center">
+                <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-700 dark:text-slate-300">Ingredients List</span>
-                  <button
-                    type="button"
-                    onClick={handleAddIngredientToRecipe}
-                    className="px-3 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/50 dark:hover:bg-orange-900/50 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800 font-bold transition"
-                  >
-                    + Add Item
-                  </button>
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    {ingredientsList.length} item{ingredientsList.length === 1 ? '' : 's'}
+                  </span>
                 </div>
 
                 {ingredientsList.length === 0 && (
                   <p className="text-[11px] text-slate-400 italic py-1">
-                    Click &ldquo;+ Add Item&rdquo; to add ingredients to this menu.
+                    Click &ldquo;+ Add Item&rdquo; below to add ingredients to this menu.
                   </p>
                 )}
 
@@ -1139,35 +1165,15 @@ export const RecipeAndPatternManagement: React.FC = () => {
                     </div>
                   )
                 )}
-              </div>
 
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Program Usage Category
-                </label>
-                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  {(['General', 'Special'] as const).map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setRecipeMenuCategory(cat)}
-                      className={`py-2 rounded-lg font-bold transition ${
-                        recipeMenuCategory === cat
-                          ? cat === 'Special'
-                            ? 'bg-purple-600 text-white shadow-sm'
-                            : 'bg-orange-500 text-white shadow-sm'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[10px] text-slate-400 mt-1">
-                  {recipeMenuCategory === 'Special'
-                    ? 'Reserved for Special Programs only.'
-                    : 'Used across regular meals & General Programs.'}
-                </p>
+                <button
+                  type="button"
+                  onClick={handleAddIngredientToRecipe}
+                  className="w-full py-2.5 px-3 rounded-xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/50 dark:hover:bg-orange-900/50 text-orange-600 dark:text-orange-400 border border-dashed border-orange-300 dark:border-orange-800 font-bold text-xs transition flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Item</span>
+                </button>
               </div>
             </div>
         </ModalShell>
