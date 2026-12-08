@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { Mail, Lock, User, Building2, Key, Eye, EyeOff, UserPlus, AlertCircle, CheckCircle2, ArrowLeft } from 'lucide-react';
+import { Mail, Lock, User, Building2, Key, Eye, EyeOff, UserPlus, ArrowLeft } from 'lucide-react';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 
 const GoogleIcon = () => (

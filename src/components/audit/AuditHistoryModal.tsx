@@ -14,10 +14,7 @@ import {
   AlertTriangle,
   Building2,
   Calendar,
-  User,
   Clock,
-  ArrowRight,
-  ShieldCheck,
 } from 'lucide-react';
 import { Pagination } from '../common/Pagination';
 import { formatTimestampDDMMYYYY, formatUserRole } from '../../utils/formatters';
@@ -75,7 +72,6 @@ export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
     });
   }, [auditLogs, activeCategory, searchQuery]);
 
-  const totalPages = Math.ceil(filteredLogs.length / pageSize) || 1;
   const paginatedLogs = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredLogs.slice(start, start + pageSize);

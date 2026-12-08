@@ -17,7 +17,7 @@ export function validateMenuRepetition(
   currentPlan: FifteenDayMenuPlan,
   recipeNameMap: Map<string, string>,
   previousCyclePlan?: FifteenDayMenuPlan,
-  ashramRecipeIds?: Set<string>
+  _ashramRecipeIds?: Set<string>
 ): { isValid: boolean; violations: RepetitionViolation[] } {
   // Approved menus are finalized and must not continue to show planning warnings.
   if (currentPlan.status === 'approved') {

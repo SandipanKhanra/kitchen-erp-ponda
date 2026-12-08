@@ -1,4 +1,4 @@
-import { IngredientStockItem, StockAdjustmentEntry } from '../types/stock';
+import { IngredientStockItem } from '../types/stock';
 
 /**
  * Moving Weighted Average Unit Price Calculator

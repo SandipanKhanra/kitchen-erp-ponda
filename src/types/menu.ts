@@ -1,5 +1,3 @@
-import { MealType } from './recipe';
-
 export type MenuApprovalStatus = 'draft' | 'pending_approval' | 'approved' | 'rejected';
 export type MealSlotKey = 'breakfast' | 'lunch' | 'dinner' | 'brahmacariBreakfast' | 'brahmacariLunch';
 

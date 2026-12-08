@@ -6,20 +6,13 @@ import { LoadingSpinner } from '../common/LoadingSpinner';
 import { calculateMultiPlanRequirements, getPlanTimingStatus } from '../../core/menuPlanUtils';
 import {
   Download,
-  ShoppingBag,
   Calendar,
-  DollarSign,
   PackageCheck,
-  Layers,
   Search,
   ChevronDown,
   ChevronUp,
-  Utensils,
-  Eye,
-  EyeOff,
   CheckCircle2,
   RotateCcw,
-  X,
 } from 'lucide-react';
 import { MealSlotKey } from '../../types/menu';
 import { Pagination } from '../common/Pagination';

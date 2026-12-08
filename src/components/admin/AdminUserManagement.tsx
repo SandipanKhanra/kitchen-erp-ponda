@@ -39,7 +39,7 @@ export const AdminUserManagement: React.FC = () => {
   const [centerCode, setCenterCode] = useState('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
-  const [country, setCountry] = useState('India');
+  const [country] = useState('India');
 
   const pendingApprovalUsers = centerUsers.filter(
     (u) => u.approvalStatus === 'pending_approval'

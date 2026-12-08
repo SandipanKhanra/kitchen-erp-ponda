@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useMemo, useEffect, useRef } from 'react';
 import { useAuth } from './AuthContext';
-import { IngredientStockItem, StockAdjustmentEntry, StockCategory } from '../types/stock';
-import { Recipe, MenuPattern, CalculatedRecipeCost } from '../types/recipe';
+import { IngredientStockItem, StockCategory } from '../types/stock';
+import { Recipe, MenuPattern } from '../types/recipe';
 import { Program } from '../types/program';
 import { FifteenDayMenuPlan, MealSlotKey } from '../types/menu';
 import { PeriodRequirementSummary } from '../types/requisition';
@@ -21,7 +21,8 @@ import {
   validatePlanSchedule,
 } from '../core/menuPlanUtils';
 import { resolveCenterLocation } from '../core/gaurabdaCalendarEngine';
-import { calculateWeightedAveragePrice, deductStock } from '../core/stockEngine';
+import { deductStock } from '../core/stockEngine';
+import { useStockActions } from '../hooks/useStockActions';
 import { calculateDayWiseAndShoppingRequirements } from '../core/daywiseRequirementCalculator';
 import { validateMenuRepetition, RepetitionViolation } from '../core/repetitionValidator';
 import { formatUserRole } from '../utils/formatters';
@@ -379,276 +380,25 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   // Stock Purchase & Moving Weighted Average Price Recalculation
-  const recordStockPurchase = async (data: {
-    ingredientId: string;
-    purchasedQty: number;
-    purchasedUnitPrice: number;
-    notes?: string;
-  }) => {
-    const item = stockMap.get(data.ingredientId);
-    if (!item) return;
-
-    const { newStock, newAdjustedPrice } = calculateWeightedAveragePrice(
-      item.currentStock,
-      item.price,
-      data.purchasedQty,
-      data.purchasedUnitPrice
-    );
-
-    const updatedItem: IngredientStockItem = {
-      ...item,
-      centerId: currentCenter.id,
-      currentStock: newStock,
-      price: newAdjustedPrice,
-      lastPurchasePrice: data.purchasedUnitPrice,
-      updatedAt: new Date().toISOString(),
-    };
-
-    // Update local state
-    setStockItems((prev) =>
-      prev.map((s) => (s.id === data.ingredientId ? updatedItem : s))
-    );
-
-    // Sync to Firestore
-    await kitchenDbService.saveCenterStockItem(currentCenter.id, updatedItem);
-
-    // Record Audit Log
-    const log = await kitchenDbService.logAuditAction({
-      centerId: currentCenter.id,
-      centerName: currentCenter.name,
-      category: 'stock',
-      actionType: 'STOCK_PURCHASE',
-      entityId: item.id,
-      entityName: item.name,
-      performedByUid: currentUser.uid,
-      performedByName: currentUser.name,
-      performedByRole: currentUser.role,
-      details: {
-        summary: `Purchased ${data.purchasedQty} ${item.measureIndex} of "${item.name}" at ₹${data.purchasedUnitPrice.toFixed(2)}/${item.measureIndex}. Moving average price adjusted: ₹${item.price.toFixed(2)} → ₹${newAdjustedPrice.toFixed(2)}. Total stock: ${item.currentStock} → ${newStock} ${item.measureIndex}`,
-        previousValue: { stock: item.currentStock, price: item.price },
-        newValue: { stock: newStock, price: newAdjustedPrice },
-        quantity: data.purchasedQty,
-        unitPrice: data.purchasedUnitPrice,
-        totalCost: data.purchasedQty * data.purchasedUnitPrice,
-        notes: data.notes,
-      },
-    });
-
-    setAuditLogs((prev) => [log, ...prev]);
-  };
-
-  const updateStockPrice = async (id: string, newPrice: number) => {
-    const item = stockMap.get(id);
-    if (!item) return;
-
-    const oldPrice = item.price;
-    const updatedItem: IngredientStockItem = {
-      ...item,
-      price: newPrice,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setStockItems((prev) => prev.map((s) => (s.id === id ? updatedItem : s)));
-    await kitchenDbService.saveCenterStockItem(currentCenter.id, updatedItem);
-
-    const log = await kitchenDbService.logAuditAction({
-      centerId: currentCenter.id,
-      centerName: currentCenter.name,
-      category: 'stock',
-      actionType: 'STOCK_PRICE_UPDATE',
-      entityId: id,
-      entityName: item.name,
-      performedByUid: currentUser.uid,
-      performedByName: currentUser.name,
-      performedByRole: currentUser.role,
-      details: {
-        summary: `Direct price adjustment for "${item.name}": ₹${oldPrice.toFixed(2)} → ₹${newPrice.toFixed(2)} / ${item.measureIndex}`,
-        previousValue: oldPrice,
-        newValue: newPrice,
-      },
-    });
-
-    setAuditLogs((prev) => [log, ...prev]);
-  };
-
-  const updateStockCount = async (id: string, newCount: number) => {
-    const item = stockMap.get(id);
-    if (!item) return;
-
-    const oldCount = item.currentStock;
-    const updatedItem: IngredientStockItem = {
-      ...item,
-      currentStock: newCount,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setStockItems((prev) => prev.map((s) => (s.id === id ? updatedItem : s)));
-    await kitchenDbService.saveCenterStockItem(currentCenter.id, updatedItem);
-
-    const log = await kitchenDbService.logAuditAction({
-      centerId: currentCenter.id,
-      centerName: currentCenter.name,
-      category: 'stock',
-      actionType: 'STOCK_COUNT_UPDATE',
-      entityId: id,
-      entityName: item.name,
-      performedByUid: currentUser.uid,
-      performedByName: currentUser.name,
-      performedByRole: currentUser.role,
-      details: {
-        summary: `Physical inventory count adjusted for "${item.name}": ${oldCount} → ${newCount} ${item.measureIndex}`,
-        previousValue: oldCount,
-        newValue: newCount,
-      },
-    });
-
-    setAuditLogs((prev) => [log, ...prev]);
-  };
-
-  const updateStockItemDetails = async (
-    id: string,
-    patch: { currentStock?: number; price?: number; category?: StockCategory; brand?: string }
-  ) => {
-    const item = stockMap.get(id);
-    if (!item) return;
-
-    const nextStock = patch.currentStock ?? item.currentStock;
-    const nextPrice = patch.price ?? item.price;
-    const nextCategory = patch.category ?? item.category;
-    const nextBrand = patch.brand !== undefined ? patch.brand.trim() || 'Generic' : item.brand;
-
-    const changes: string[] = [];
-    if (nextStock !== item.currentStock) {
-      changes.push(`stock ${item.currentStock} → ${nextStock} ${item.measureIndex}`);
-    }
-    if (nextPrice !== item.price) {
-      changes.push(`price ₹${item.price.toFixed(2)} → ₹${nextPrice.toFixed(2)}`);
-    }
-    if (nextCategory !== item.category) {
-      changes.push(`category ${item.category} → ${nextCategory}`);
-    }
-    if (nextBrand !== item.brand) {
-      changes.push(`brand "${item.brand}" → "${nextBrand}"`);
-    }
-    if (changes.length === 0) return;
-
-    const updatedItem: IngredientStockItem = {
-      ...item,
-      currentStock: nextStock,
-      price: nextPrice,
-      category: nextCategory,
-      brand: nextBrand,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setStockItems((prev) => prev.map((s) => (s.id === id ? updatedItem : s)));
-    await kitchenDbService.saveCenterStockItem(currentCenter.id, updatedItem);
-
-    const log = await kitchenDbService.logAuditAction({
-      centerId: currentCenter.id,
-      centerName: currentCenter.name,
-      category: 'stock',
-      actionType:
-        nextPrice !== item.price && nextStock === item.currentStock
-          ? 'STOCK_PRICE_UPDATE'
-          : 'STOCK_COUNT_UPDATE',
-      entityId: id,
-      entityName: item.name,
-      performedByUid: currentUser.uid,
-      performedByName: currentUser.name,
-      performedByRole: currentUser.role,
-      details: {
-        summary: `Updated "${item.name}": ${changes.join(', ')}`,
-        previousValue: {
-          currentStock: item.currentStock,
-          price: item.price,
-          category: item.category,
-          brand: item.brand,
-        },
-        newValue: {
-          currentStock: nextStock,
-          price: nextPrice,
-          category: nextCategory,
-          brand: nextBrand,
-        },
-      },
-    });
-
-    setAuditLogs((prev) => [log, ...prev]);
-  };
-
-  const toggleStockPriorityUse = async (id: string, priorityUse: boolean) => {
-    const item = stockMap.get(id);
-    if (!item) return;
-
-    const updatedItem: IngredientStockItem = {
-      ...item,
-      priorityUse,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setStockItems((prev) => prev.map((s) => (s.id === id ? updatedItem : s)));
-    await kitchenDbService.saveCenterStockItem(currentCenter.id, updatedItem);
-
-    const log = await kitchenDbService.logAuditAction({
-      centerId: currentCenter.id,
-      centerName: currentCenter.name,
-      category: 'stock',
-      actionType: 'STOCK_COUNT_UPDATE',
-      entityId: id,
-      entityName: item.name,
-      performedByUid: currentUser.uid,
-      performedByName: currentUser.name,
-      performedByRole: currentUser.role,
-      details: {
-        summary: priorityUse
-          ? `Marked "${item.name}" (${item.category}) as "Use First / Surplus" for priority menu consumption.`
-          : `Removed "Use First / Surplus" priority flag from "${item.name}".`,
-        previousValue: Boolean(item.priorityUse),
-        newValue: priorityUse,
-      },
-    });
-
-    setAuditLogs((prev) => [log, ...prev]);
-  };
-
-  const addNewStockItem = async (
-    itemData: Omit<IngredientStockItem, 'id' | 'centerId' | 'updatedAt'>
-  ) => {
-    const newItem: IngredientStockItem = {
-      ...itemData,
-      id: `stk_${Date.now()}`,
-      centerId: currentCenter.id,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setStockItems((prev) => [newItem, ...prev]);
-
-    // Sync to Firestore
-    await kitchenDbService.saveCenterStockItem(currentCenter.id, newItem);
-
-    // Record Audit Log
-    const log = await kitchenDbService.logAuditAction({
-      centerId: currentCenter.id,
-      centerName: currentCenter.name,
-      category: 'stock',
-      actionType: 'STOCK_ADD',
-      entityId: newItem.id,
-      entityName: newItem.name,
-      performedByUid: currentUser.uid,
-      performedByName: currentUser.name,
-      performedByRole: currentUser.role,
-      details: {
-        summary: `Added new stock item "${newItem.name}" (${newItem.category}) with initial stock of ${newItem.currentStock} ${newItem.measureIndex} at ₹${newItem.price.toFixed(2)}/${newItem.measureIndex}`,
-        newValue: newItem,
-        quantity: newItem.currentStock,
-        unitPrice: newItem.price,
-      },
-    });
-
-    setAuditLogs((prev) => [log, ...prev]);
-    return newItem;
-  };
+  const {
+    recordStockPurchase,
+    updateStockPrice,
+    updateStockCount,
+    updateStockItemDetails,
+    toggleStockPriorityUse,
+    addNewStockItem,
+  } = useStockActions({
+    centerId: currentCenter.id,
+    centerName: currentCenter.name,
+    user: {
+      uid: currentUser.uid,
+      name: currentUser.name,
+      role: currentUser.role,
+    },
+    stockMap,
+    setStockItems,
+    setAuditLogs,
+  });
 
   // Recipe Operations (Synced with Firebase per Center)
   const saveRecipe = async (recipe: Recipe) => {

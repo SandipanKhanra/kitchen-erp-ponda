@@ -8,7 +8,6 @@ import { SAdminCenterAnalytics } from './SAdminCenterAnalytics';
 export const SAdminDashboard: React.FC = () => {
   const {
     allCenters,
-    availableCenters,
     centerRequests,
     allUsers,
     approveCenterRequest,
