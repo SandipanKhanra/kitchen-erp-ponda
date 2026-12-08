@@ -79,7 +79,7 @@ export function useStockActions({
     };
 
     await persistStockUpdateAndAudit(updatedItem, 'STOCK_PURCHASE', item.name, {
-      summary: `Purchased ${data.purchasedQty} ${item.measureIndex} of "${item.name}" at ₹${data.purchasedUnitPrice.toFixed(2)}/${item.measureIndex}. Moving average price adjusted: ₹${item.price.toFixed(2)} → ₹${newAdjustedPrice.toFixed(2)}. Total stock: ${item.currentStock} → ${newStock} ${item.measureIndex}`,
+      summary: `Purchased ${data.purchasedQty} ${item.measureIndex} of "${item.name}" @ ₹${data.purchasedUnitPrice.toFixed(2)} • Avg: ₹${item.price.toFixed(2)} → ₹${newAdjustedPrice.toFixed(2)} • Stock: ${item.currentStock} → ${newStock} ${item.measureIndex}`,
       previousValue: { stock: item.currentStock, price: item.price },
       newValue: { stock: newStock, price: newAdjustedPrice },
       quantity: data.purchasedQty,
@@ -101,7 +101,7 @@ export function useStockActions({
     };
 
     await persistStockUpdateAndAudit(updatedItem, 'STOCK_PRICE_UPDATE', item.name, {
-      summary: `Direct price adjustment for "${item.name}": ₹${oldPrice.toFixed(2)} → ₹${newPrice.toFixed(2)} / ${item.measureIndex}`,
+      summary: `"${item.name}" price: ₹${oldPrice.toFixed(2)} → ₹${newPrice.toFixed(2)}/${item.measureIndex}`,
       previousValue: oldPrice,
       newValue: newPrice,
     });
@@ -119,7 +119,7 @@ export function useStockActions({
     };
 
     await persistStockUpdateAndAudit(updatedItem, 'STOCK_COUNT_UPDATE', item.name, {
-      summary: `Physical inventory count adjusted for "${item.name}": ${oldCount} → ${newCount} ${item.measureIndex}`,
+      summary: `"${item.name}" stock: ${oldCount} → ${newCount} ${item.measureIndex}`,
       previousValue: oldCount,
       newValue: newCount,
     });
@@ -197,8 +197,8 @@ export function useStockActions({
 
     await persistStockUpdateAndAudit(updatedItem, 'STOCK_COUNT_UPDATE', item.name, {
       summary: priorityUse
-        ? `Marked "${item.name}" (${item.category}) as "Use First / Surplus" for priority menu consumption.`
-        : `Removed "Use First / Surplus" priority flag from "${item.name}".`,
+        ? `Marked "${item.name}" as Use First`
+        : `Cleared Use First flag for "${item.name}"`,
       previousValue: Boolean(item.priorityUse),
       newValue: priorityUse,
     });
@@ -228,7 +228,7 @@ export function useStockActions({
       performedByName: user.name,
       performedByRole: user.role,
       details: {
-        summary: `Added new stock item "${newItem.name}" (${newItem.category}) with initial stock of ${newItem.currentStock} ${newItem.measureIndex} at ₹${newItem.price.toFixed(2)}/${newItem.measureIndex}`,
+        summary: `Added "${newItem.name}" (${newItem.category}): ${newItem.currentStock} ${newItem.measureIndex} @ ₹${newItem.price.toFixed(2)}`,
         newValue: newItem,
         quantity: newItem.currentStock,
         unitPrice: newItem.price,

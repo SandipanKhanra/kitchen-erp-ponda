@@ -25,6 +25,33 @@ interface AuditHistoryModalProps {
   onClose: () => void;
 }
 
+/**
+ * Trims redundant boilerplate from audit summaries (center name, actor repetition, filler phrases).
+ */
+function formatStreamlinedSummary(rawSummary: string, performedByName: string, centerName?: string): string {
+  let text = (rawSummary || '').trim();
+  if (!text) return '';
+  if (performedByName) {
+    const escapedName = performedByName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`\\s*by\\s+${escapedName}(?:\\s*\\([^)]*\\))?`, 'gi'), '');
+  }
+  if (centerName) {
+    const escapedCenter = centerName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`\\s*(?:from|at)\\s+${escapedCenter}\\b`, 'gi'), '');
+  }
+  return text
+    .replace(/\s*Moving average price adjusted:\s*/gi, ' • Avg price: ')
+    .replace(/\s*Total stock:\s*/gi, ' • Stock: ')
+    .replace(/\s*Menu is live and approved\.?/gi, '')
+    .replace(/\s*Status set to pending_approval for admin review\.?/gi, ' • Sent for approval')
+    .replace(/\s*Auto-approved directly by Super Admin \(no re-approval required\)\.?/gi, ' • Auto-approved')
+    .replace(/^Physical inventory count adjusted for\s+/i, 'Stock count: ')
+    .replace(/^Direct price adjustment for\s+/i, 'Price updated: ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+\./g, '.')
+    .trim();
+}
+
 export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
   initialCategory,
   onClose,
@@ -214,7 +241,7 @@ export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
             <div>
               <div className="flex items-center space-x-2">
                 <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-                  Audit Trail & Activity Log
+                  Audit Trail
                 </h2>
                 <span className="flex items-center space-x-1 px-2.5 py-0.5 bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-xs font-bold rounded-lg border border-orange-200 dark:border-orange-800">
                   <Building2 className="w-3 h-3" />
@@ -222,7 +249,7 @@ export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Center-specific revision history for stock adjustments, weighted average purchases, menu &amp; pattern updates, and menu approvals.
+                Recent kitchen changes and approvals.
               </p>
             </div>
           </div>
@@ -333,8 +360,8 @@ export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
               </h3>
               <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-sm mx-auto">
                 {searchQuery
-                  ? 'No entries match your search query.'
-                  : 'Activity for stock additions, weighted price updates, recipes, and menu approvals will automatically appear here.'}
+                  ? 'No entries match your search.'
+                  : 'Changes to stock, menus, and approvals will appear here.'}
               </p>
             </div>
           ) : (
@@ -387,24 +414,25 @@ export const AuditHistoryModal: React.FC<AuditHistoryModalProps> = ({
 
                   {/* Description / Summary */}
                   <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-medium pl-9">
-                    {log.details.summary}
+                    {formatStreamlinedSummary(
+                      log.details.summary,
+                      log.performedByName,
+                      log.centerName || currentCenter.name
+                    )}
                   </p>
 
-                  {/* Notes / Financial or Stock Metrics if available */}
-                  {(log.details.notes || log.details.totalCost || log.details.quantity) && (
-                    <div className="ml-9 p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-100 dark:border-slate-800 text-xs space-y-1">
+                  {/* Optional Cost / Notes Metadata */}
+                  {(log.details.notes || log.details.totalCost) && (
+                    <div className="ml-9 flex flex-wrap items-center gap-2 text-[11px]">
                       {log.details.totalCost && (
-                        <div className="flex items-center space-x-2 text-[11px]">
-                          <span className="text-slate-500 dark:text-slate-400">Total Purchase Cost:</span>
-                          <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
-                            ₹{log.details.totalCost.toFixed(2)}
-                          </span>
-                        </div>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 font-bold text-emerald-700 dark:text-emerald-300">
+                          Purchase: ₹{log.details.totalCost.toFixed(2)}
+                        </span>
                       )}
                       {log.details.notes && (
-                        <div className="text-[11px] text-slate-600 dark:text-slate-300 italic">
+                        <span className="text-slate-500 dark:text-slate-400 italic">
                           &ldquo;{log.details.notes}&rdquo;
-                        </div>
+                        </span>
                       )}
                     </div>
                   )}

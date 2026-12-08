@@ -484,7 +484,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
         performedByName: currentUser.name,
         performedByRole: currentUser.role,
         details: {
-          summary: `Deleted menu "${existing.name}" from ${currentCenter.name}`,
+          summary: `Deleted menu "${existing.name}"`,
           previousValue: existing,
         },
       });
@@ -530,7 +530,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
         performedByName: currentUser.name,
         performedByRole: currentUser.role,
         details: {
-          summary: `Deleted pattern "${existing.name}" from ${currentCenter.name}`,
+          summary: `Deleted pattern "${existing.name}"`,
           previousValue: existing,
         },
       });
@@ -573,7 +573,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
       performedByName: currentUser.name,
       performedByRole: currentUser.role,
       details: {
-        summary: `${isNew ? 'Added' : 'Updated'} ${programWithCenter.category} ${slotTitle} Program "${programWithCenter.name}" (${programWithCenter.count} count, coordinator: ${programWithCenter.coordinatorName} ${programWithCenter.coordinatorNumber})`,
+        summary: `${isNew ? 'Added' : 'Updated'} ${programWithCenter.category} ${slotTitle} Program "${programWithCenter.name}" (${programWithCenter.count} pax)`,
         newValue: programWithCenter,
       },
     });
@@ -597,7 +597,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
         performedByName: currentUser.name,
         performedByRole: currentUser.role,
         details: {
-          summary: `Deleted program "${existing.name}" from ${currentCenter.name}`,
+          summary: `Deleted program "${existing.name}"`,
           previousValue: existing,
         },
       });
@@ -675,7 +675,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
       performedByName: currentUser.name,
       performedByRole: currentUser.role,
       details: {
-        summary: `Created advance 15-day menu plan "${finalizedPlan.title}" (${finalizedPlan.startDate} to ${finalizedPlan.endDate}) via ${params.mode} mode.`,
+        summary: `Created plan "${finalizedPlan.title}" (${finalizedPlan.startDate} → ${finalizedPlan.endDate}, ${params.mode})`,
       },
     });
     setAuditLogs((prev) => [log, ...prev]);
@@ -738,7 +738,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
       performedByName: currentUser.name,
       performedByRole: currentUser.role,
       details: {
-        summary: `Deleted menu plan "${target.title}" (${target.startDate} to ${target.endDate}, status: ${target.status}).`,
+        summary: `Deleted plan "${target.title}" (${target.startDate} → ${target.endDate})`,
         previousValue: { id: target.id, title: target.title, startDate: target.startDate, endDate: target.endDate, status: target.status },
       },
     });
@@ -811,8 +811,8 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
           summary:
             options.auditSummary ||
             (isEditedBySAdmin
-              ? `Updated 15-day menu plan "${plan.title}". Auto-approved directly by Super Admin (no re-approval required).`
-              : `Updated 15-day menu plan "${plan.title}". Status set to pending_approval for admin review.`),
+              ? `Updated plan "${plan.title}" • Auto-approved`
+              : `Updated plan "${plan.title}" • Sent for approval`),
         },
       });
 
@@ -944,7 +944,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
       performedByName: currentUser.name,
       performedByRole: currentUser.role,
       details: {
-        summary: `Approved 15-day menu plan "${approvedPlan.title}" by ${currentUser.name} (${approverRoleTitle}). Menu is live and approved.`,
+        summary: `Approved "${approvedPlan.title}"`,
       },
     });
 
@@ -982,7 +982,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
       performedByName: currentUser.name,
       performedByRole: currentUser.role,
       details: {
-        summary: `Rejected 15-day menu plan "${rejectedPlan.title}" by ${currentUser.name}. Reason: "${reason}"`,
+        summary: `Rejected "${rejectedPlan.title}" — Reason: "${reason}"`,
         notes: reason,
       },
     });
