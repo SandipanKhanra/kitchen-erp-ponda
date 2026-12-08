@@ -1208,21 +1208,21 @@ export const FifteenDayMenuPlanner: React.FC = () => {
                       ? window.location.origin
                       : 'https://iskcon-ponda-kitchen-erp.web.app';
                   const waMessage = [
-                    '🙏 *Hare Krishna!*',
-                    '*15-Day Prasadam Menu — Approval Request*',
+                    '*Hare Krishna!*',
+                    '*15-Day Prasadam Menu - Approval Request*',
                     '',
-                    `🏛️ *Center:* ${currentCenter?.name || 'ISKCON Center'}`,
-                    `📋 *Menu Plan:* ${activeMenuPlan.title}`,
-                    `📅 *Cycle:* ${formatDateDDMMYYYY(activeMenuPlan.startDate)} to ${formatDateDDMMYYYY(activeMenuPlan.endDate)}`,
-                    `👤 *Updated By:* ${currentUser.name}`,
-                    '⏳ *Status:* Pending Admin Approval',
+                    `- *Center:* ${currentCenter?.name || 'ISKCON Center'}`,
+                    `- *Menu Plan:* ${activeMenuPlan.title}`,
+                    `- *Cycle:* ${formatDateDDMMYYYY(activeMenuPlan.startDate)} to ${formatDateDDMMYYYY(activeMenuPlan.endDate)}`,
+                    `- *Updated By:* ${currentUser.name}`,
+                    '- *Status:* Pending Admin Approval',
                     '',
                     '_Please have another Center Admin review and approve this menu plan before it is finalized._',
                     '',
-                    '🔗 *Review & Approve Menu:*',
+                    '*Review & Approve Menu:*',
                     `${baseUrl}/menu-planner`,
                     '',
-                    '🏠 *Open Kitchen ERP:*',
+                    '*Open Kitchen ERP:*',
                     `${baseUrl}/`,
                   ].join('\n');
 
