@@ -79,7 +79,7 @@ export const SAdminDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+      <div className="flex flex-col desk:flex-row justify-between items-start desk:items-center gap-4">
         <div>
           <div className="flex items-center flex-wrap gap-2">
             <span className="bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 text-[10px] sm:text-xs font-black px-2.5 py-1 rounded-md border border-purple-200 dark:border-purple-900">
@@ -92,7 +92,7 @@ export const SAdminDashboard: React.FC = () => {
         </div>
 
         {/* Subtabs */}
-        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-xs w-full lg:w-auto">
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-xs w-full desk:w-auto">
           <button
             type="button"
             onClick={() => {
@@ -282,7 +282,7 @@ export const SAdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 desk:grid-cols-3 gap-4">
             {paginatedCenters.length === 0 ? (
               <div className="col-span-full py-12 text-center text-slate-400 text-xs">
                 No centers found matching your search.
@@ -409,8 +409,8 @@ export const SAdminDashboard: React.FC = () => {
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-            {/* Mobile Stacked Cards */}
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-700">
+            {/* Mobile & Tablet Stacked Cards */}
+            <div className="desk:hidden divide-y divide-slate-100 dark:divide-slate-700">
               {paginatedUsers.length === 0 ? (
                 <div className="px-4 py-10 text-center text-xs text-slate-400">
                   No devotees found matching your search.
@@ -493,7 +493,7 @@ export const SAdminDashboard: React.FC = () => {
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto pb-1">
+            <div className="hidden desk:block overflow-x-auto pb-1">
               <table className="w-full text-left text-xs min-w-[550px]">
                 <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold uppercase border-b border-slate-200 dark:border-slate-700">
                   <tr>

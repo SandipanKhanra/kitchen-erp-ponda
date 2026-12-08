@@ -29,6 +29,11 @@ const RecipeAndPatternManagement = lazy(() =>
     default: m.RecipeAndPatternManagement,
   }))
 );
+const ProgramsManagement = lazy(() =>
+  import('./components/programs/ProgramsManagement').then((m) => ({
+    default: m.ProgramsManagement,
+  }))
+);
 const AdminUserManagement = lazy(() =>
   import('./components/admin/AdminUserManagement').then((m) => ({
     default: m.AdminUserManagement,
@@ -229,6 +234,7 @@ function AppContent() {
           {activeTab === 'daywise_shopping' && <DaywiseAndShoppingView />}
           {activeTab === 'stock' && <StockManagement />}
           {activeTab === 'recipes_patterns' && <RecipeAndPatternManagement />}
+          {activeTab === 'programs' && <ProgramsManagement />}
           {activeTab === 'admin_users' && isAdmin && !isSAdmin && <AdminUserManagement />}
           {activeTab === 'sadmin_dashboard' && isSAdmin && <SAdminDashboard />}
           {activeTab === 'vaishnava_calendar' && <VaishnavaCalendarView />}
@@ -275,10 +281,10 @@ function AppContent() {
       {/* Scroll to Top Floating Button */}
       <ScrollToTopButton hidden={isTourOpen || authModalOpen || isAuditModalOpen} />
 
-      <footer className="bg-transparent md:bg-white/75 dark:bg-transparent md:dark:bg-slate-900/75 md:backdrop-blur-md border-t border-slate-200/40 dark:border-slate-800/40 md:border-t-2 md:border-t-orange-500/25 md:dark:border-t-orange-500/20 pt-2 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:py-5 md:pb-5 px-4">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-0.5 sm:gap-2 text-[10px] md:text-xs text-slate-400/80 dark:text-slate-500/80 md:text-slate-500 md:dark:text-slate-400">
-          <div className="flex items-center gap-1.5 font-medium md:font-semibold text-slate-400/90 dark:text-slate-500/90 md:text-slate-700 md:dark:text-slate-300">
-            <AppLogo variant="badge" className="w-4 h-4 hidden md:inline-block flex-shrink-0" />
+      <footer className="bg-transparent desk:bg-white/75 dark:bg-transparent desk:dark:bg-slate-900/75 desk:backdrop-blur-md border-t border-slate-200/40 dark:border-slate-800/40 desk:border-t-2 desk:border-t-orange-500/25 desk:dark:border-t-orange-500/20 pt-2 pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] desk:py-5 desk:pb-5 px-4">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-0.5 sm:gap-2 text-[10px] desk:text-xs text-slate-400/80 dark:text-slate-500/80 desk:text-slate-500 desk:dark:text-slate-400">
+          <div className="flex items-center gap-1.5 font-medium desk:font-semibold text-slate-400/90 dark:text-slate-500/90 desk:text-slate-700 desk:dark:text-slate-300">
+            <AppLogo variant="badge" className="w-4 h-4 hidden desk:inline-block flex-shrink-0" />
             <span>&copy; {new Date().getFullYear()} Ponda Kitchen. All rights reserved.</span>
           </div>
           <div className="hidden sm:block text-[11px] text-slate-400 dark:text-slate-500">

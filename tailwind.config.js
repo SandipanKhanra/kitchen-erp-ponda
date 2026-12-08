@@ -7,6 +7,11 @@ export default {
   ],
   theme: {
     extend: {
+      screens: {
+        desk: {
+          raw: '(min-width: 1024px), (min-width: 768px) and (hover: hover) and (pointer: fine)',
+        },
+      },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
         display: ['"DM Sans"', 'Inter', 'system-ui', 'sans-serif'],

@@ -58,16 +58,16 @@ function toISODate(d: Date): string {
 }
 
 export const CenterCostAnalytics: React.FC = () => {
-  const { menuPlans, recipeMap, stockMap, stockItems, auditLogs } = useKitchen();
+  const { menuPlans, recipeMap, stockMap, stockItems, auditLogs, programs } = useKitchen();
   const { currentCenter, centerUsers } = useAuth();
 
   const perPlanSummaries = useMemo(() => {
     return menuPlans.map((plan) => ({
       plan,
       timing: getPlanTimingStatus(plan),
-      summary: calculateDayWiseAndShoppingRequirements(plan, recipeMap, stockMap),
+      summary: calculateDayWiseAndShoppingRequirements(plan, recipeMap, stockMap, programs),
     }));
-  }, [menuPlans, recipeMap, stockMap]);
+  }, [menuPlans, recipeMap, stockMap, programs]);
 
   const activeUpcomingPlans = useMemo(
     () => getActiveOrUpcomingPlans(menuPlans),
@@ -274,7 +274,7 @@ export const CenterCostAnalytics: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Filter Controls Bar */}
-      <div className="modern-card p-4 sm:p-5 rounded-2xl flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3">
+      <div className="modern-card p-4 sm:p-5 rounded-2xl flex flex-col desk:flex-row justify-between items-stretch desk:items-center gap-3">
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
           <div className="flex items-center space-x-2 bg-slate-100/90 dark:bg-slate-800/90 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700">
             <Calendar className="w-4 h-4 text-orange-500" />
@@ -333,7 +333,7 @@ export const CenterCostAnalytics: React.FC = () => {
         <button
           type="button"
           onClick={handleExportCSV}
-          className="modern-btn-secondary w-full lg:w-auto justify-center"
+          className="modern-btn-secondary w-full desk:w-auto justify-center"
         >
           <Download className="w-3.5 h-3.5 text-emerald-500" />
           <span>Export Cost Report (CSV)</span>
@@ -341,7 +341,7 @@ export const CenterCostAnalytics: React.FC = () => {
       </div>
 
       {/* Monthly KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 desk:grid-cols-4 gap-3 sm:gap-4">
         <div className="modern-card p-4 sm:p-5 rounded-2xl">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold text-slate-400 uppercase">
@@ -412,7 +412,7 @@ export const CenterCostAnalytics: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 desk:grid-cols-3 gap-3">
           {perPlanSummaries.map(({ plan, timing, summary }, idx) => {
             const isMobileExpanded =
               focusedCycleMobileId === plan.id || (focusedCycleMobileId === null && idx === 0);
@@ -420,7 +420,7 @@ export const CenterCostAnalytics: React.FC = () => {
               <div
                 key={plan.id}
                 onClick={() => setFocusedCycleMobileId(plan.id)}
-                className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/70 dark:bg-slate-800/50 space-y-2 text-xs cursor-pointer md:cursor-default"
+                className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/70 dark:bg-slate-800/50 space-y-2 text-xs cursor-pointer desk:cursor-default"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -448,7 +448,7 @@ export const CenterCostAnalytics: React.FC = () => {
                     </span>
                   </div>
                   <ChevronDown
-                    className={`w-4 h-4 text-slate-400 md:hidden transition-transform ${
+                    className={`w-4 h-4 text-slate-400 desk:hidden transition-transform ${
                       isMobileExpanded ? 'rotate-180 text-orange-500' : ''
                     }`}
                   />
@@ -458,12 +458,12 @@ export const CenterCostAnalytics: React.FC = () => {
                     {plan.title}
                   </div>
                   {!isMobileExpanded && (
-                    <span className="md:hidden font-black text-orange-600 dark:text-orange-400 flex-shrink-0">
+                    <span className="desk:hidden font-black text-orange-600 dark:text-orange-400 flex-shrink-0">
                       ₹{summary.totalMenuCost.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                     </span>
                   )}
                 </div>
-                <div className={`${isMobileExpanded ? 'block' : 'hidden md:block'} space-y-2`}>
+                <div className={`${isMobileExpanded ? 'block' : 'hidden desk:block'} space-y-2`}>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
                     {formatDateDDMMYYYY(plan.startDate)} → {formatDateDDMMYYYY(plan.endDate)}
                   </div>
@@ -481,8 +481,8 @@ export const CenterCostAnalytics: React.FC = () => {
       </div>
 
       {/* Daily Cost Trend Bar Chart + Stock Category Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 modern-card p-5 rounded-2xl space-y-4">
+      <div className="grid grid-cols-1 desk:grid-cols-3 gap-5">
+        <div className="desk:col-span-2 modern-card p-5 rounded-2xl space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-bold text-slate-900 dark:text-white text-sm flex items-center space-x-2">
@@ -592,8 +592,8 @@ export const CenterCostAnalytics: React.FC = () => {
           </span>
         </div>
 
-        {/* Mobile Stacked Cards (No Horizontal Scroll) */}
-        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+        {/* Mobile & Tablet Stacked Cards (No Horizontal Scroll) */}
+        <div className="desk:hidden divide-y divide-slate-100 dark:divide-slate-800">
           {filteredRows.length === 0 ? (
             <div className="px-4 py-10 text-center text-xs text-slate-400">
               No previous day cost entries found for the selected filter.
@@ -649,7 +649,7 @@ export const CenterCostAnalytics: React.FC = () => {
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden md:block overflow-x-auto">
+        <div className="hidden desk:block overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[680px]">
             <thead className="bg-slate-50/90 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold uppercase border-b border-slate-200 dark:border-slate-700">
               <tr>

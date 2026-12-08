@@ -73,7 +73,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         description:
           'Plan up to 6 non-overlapping 15-day cycles (3 months ahead). Auto-Fill prioritizes existing & Use-First grocery stock while preventing dish repeats, Ekadashi violations, and previous-cycle Day 15 rollovers.',
         tips: [
-          'In "Add Dish", recipes are ranked live by In-Stock % and Freshness so you consume existing pantry stock first.',
+          'In "Add Menus", menus are ranked live by In-Stock % and Freshness so you consume existing pantry stock first.',
           'Use "+ Plan New Cycle" for advance dates, and click "Update" to save and notify admins (approved plans clear draft warnings).',
         ],
         icon: Flame,
@@ -82,17 +82,31 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
       },
       {
         id: 'recipes_patterns',
-        badge: 'Step 2 • Recipes',
+        badge: 'Step 2 • Menus',
         title: 'Menu Patterns',
         description:
-          'Create Vaishnava recipes with Base Yield in per person, piece, litre, or kg, bundle them into Meal Patterns, and auto-convert batch yields to exact per-person portions.',
+          'Create Vaishnava menus with Base Yield in per person, piece, litre, or kg, bundle them into Light/Medium/Heavy or General/Special Patterns, and auto-convert batch yields to exact per-person portions.',
         tips: [
-          'For litre, kg, or piece recipes, simply enter how many People Fed that batch serves and the per-person portion auto-calculates.',
-          'Tag recipes as Normal, Ekadashi, or Fasting; custom ingredients automatically initialize in Stock.',
+          'For litre, kg, or piece menus, simply enter how many People Fed that batch serves and the per-person portion auto-calculates.',
+          'Tag menus and patterns as General or Special; custom ingredients automatically initialize in Stock.',
         ],
         icon: Layers,
         accentClass: 'from-amber-500 to-orange-500',
         tab: 'recipes_patterns',
+      },
+      {
+        id: 'programs',
+        badge: 'Step 3 • Programs',
+        title: 'Weekly Programs',
+        description:
+          'Schedule recurring weekly programs for Breakfast, Lunch, or Dinner with co-ordinator details, attendee counts, and General or Special categories.',
+        tips: [
+          'Special programs use only Special category menus & patterns for that meal.',
+          'General meal and Program meal share the same rotating menu and combine headcounts automatically.',
+        ],
+        icon: Calendar,
+        accentClass: 'from-purple-500 to-indigo-500',
+        tab: 'programs',
       },
       {
         id: 'daywise_shopping',
@@ -200,7 +214,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
   };
 
   return (
-    <div className="fixed bottom-20 md:bottom-4 right-3 left-3 sm:left-auto sm:w-[400px] z-50 animate-fade-in pointer-events-auto">
+    <div className="fixed bottom-20 desk:bottom-4 right-3 left-3 sm:left-auto sm:w-[400px] z-50 animate-fade-in pointer-events-auto">
       <div className="relative w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-3xl shadow-[0_20px_50px_rgba(15,23,42,0.28)] border-x border-slate-200/90 dark:border-slate-700/90 border-t-2 border-t-orange-500 border-b-2 border-b-indigo-500/60 p-5 space-y-3.5">
         <button
           type="button"

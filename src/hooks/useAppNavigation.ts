@@ -10,6 +10,7 @@ export const TAB_ROUTES: Record<NavTab, string> = {
   daywise_shopping: '/shopping-list',
   stock: '/stock',
   recipes_patterns: '/recipes',
+  programs: '/programs',
   vaishnava_calendar: '/calendar',
   admin_users: '/center-admin',
   sadmin_dashboard: '/sadmin-hq',
@@ -21,6 +22,7 @@ export const ROUTE_TO_TAB: Record<string, NavTab> = {
   '/shopping-list': 'daywise_shopping',
   '/stock': 'stock',
   '/recipes': 'recipes_patterns',
+  '/programs': 'programs',
   '/calendar': 'vaishnava_calendar',
   '/center-admin': 'admin_users',
   '/sadmin-hq': 'sadmin_dashboard',
@@ -40,7 +42,10 @@ function isMobileOrStandalonePWA(): boolean {
   const standalone =
     window.matchMedia?.('(display-mode: standalone)').matches ||
     (window.navigator as { standalone?: boolean }).standalone === true;
-  return standalone || window.innerWidth < 768;
+  const isTouchTablet =
+    window.innerWidth < 1024 &&
+    Boolean(window.matchMedia?.('(hover: none), (pointer: coarse)').matches);
+  return standalone || window.innerWidth < 768 || isTouchTablet;
 }
 
 export function useAppNavigation(isAuthenticated = false, needsCenterSelection = false) {

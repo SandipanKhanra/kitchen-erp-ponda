@@ -23,6 +23,7 @@ import {
   Bell,
   BellRing,
   CheckCheck,
+  CalendarDays,
 } from 'lucide-react';
 import { pushNotificationService } from '../../services/pushNotificationService';
 import { useToast } from '../../context/ToastContext';
@@ -34,6 +35,7 @@ export type NavTab =
   | 'daywise_shopping'
   | 'stock'
   | 'recipes_patterns'
+  | 'programs'
   | 'admin_users'
   | 'sadmin_dashboard'
   | 'vaishnava_calendar';
@@ -160,6 +162,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       badge: pendingMenuCount > 0 ? pendingMenuCount : undefined,
     },
     { id: 'recipes_patterns', label: 'Menu Patterns', shortLabel: 'Patterns', icon: Layers, visible: true },
+    { id: 'programs', label: 'Programs', shortLabel: 'Programs', icon: CalendarDays, visible: true },
     { id: 'daywise_shopping', label: 'Day-wise & Shopping List', shortLabel: 'Shopping', icon: ShoppingBag, visible: true },
     { id: 'stock', label: 'Stock & Price Adjuster', shortLabel: 'Stock', icon: Package, visible: true },
     { id: 'vaishnava_calendar', label: 'Vaishnava Calendar', shortLabel: 'Calendar', icon: Calendar, visible: true },
@@ -304,7 +307,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Desktop SAdmin Center Switcher */}
           {isSAdmin && (
-            <div className="hidden lg:flex items-center space-x-2 bg-slate-100 dark:bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+            <div className="hidden desk:flex items-center space-x-2 bg-slate-100 dark:bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
               <span className="text-slate-500 dark:text-slate-400 font-semibold">Center:</span>
               <select
                 value={currentCenter?.id || ''}
@@ -321,7 +324,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           {/* Desktop Right Controls: User Profile / Demo Switcher & Dark/Light Toggle */}
-          <div className="hidden md:flex items-center space-x-2 sm:space-x-3">
+          <div className="hidden desk:flex items-center space-x-2 sm:space-x-3">
             {/* If Logged in via Firebase Auth */}
             {firebaseUser ? (
               <div className="relative" ref={profileRef}>
@@ -352,7 +355,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-white dark:border-slate-900 rounded-full" />
                   </div>
 
-                  <div className="text-left hidden lg:block">
+                  <div className="text-left hidden desk:block">
                     <div className="text-xs font-bold text-slate-800 dark:text-white truncate max-w-[120px] leading-tight">
                       {currentUser.name}
                     </div>
@@ -527,8 +530,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </div>
 
-          {/* Mobile Actions: Notifications, Tour, Dark/Light Mode & Hamburger Menu Button */}
-          <div className="flex items-center space-x-1.5 md:hidden">
+          {/* Mobile & Tablet Actions: Notifications, Tour, Dark/Light Mode & Hamburger Menu Button */}
+          <div className="flex items-center space-x-1.5 desk:hidden">
             {firebaseUser && (
               <div className="relative" ref={mobileNotifRef}>
                 <button
@@ -578,9 +581,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Mobile Dropdown Panel */}
+        {/* Mobile & Tablet Dropdown Panel */}
         {mobileMenuOpen && (
-          <div className="md:hidden py-3 px-1 border-t border-slate-200 dark:border-slate-800 space-y-3 animate-fade-in">
+          <div className="desk:hidden py-3 px-1 border-t border-slate-200 dark:border-slate-800 space-y-3 animate-fade-in">
             {/* Center Switcher on mobile */}
             {isSAdmin && (
               <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800 p-2 rounded-xl text-xs">
@@ -684,7 +687,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Desktop Navigation Tabs Bar (Distinct Two-Tier Sub-Bar; mobile uses bottom app dock) */}
       </div>
-      <div className="hidden md:block bg-slate-100/85 dark:bg-slate-950/75 border-t border-slate-200/80 dark:border-slate-800/80">
+      <div className="hidden desk:block bg-slate-100/85 dark:bg-slate-950/75 border-t border-slate-200/80 dark:border-slate-800/80">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <nav
             ref={navRef}
@@ -724,10 +727,10 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
     </header>
 
-    {/* Modern Mobile Bottom App Navigation Bar */}
+    {/* Modern Mobile & Tablet Bottom App Navigation Bar */}
     <nav
-      aria-label="Mobile Navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/92 dark:bg-slate-900/94 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800/90 shadow-[0_-8px_30px_rgba(15,23,42,0.10)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.45)] pb-[env(safe-area-inset-bottom,0px)]"
+      aria-label="App Navigation"
+      className="desk:hidden fixed bottom-0 inset-x-0 z-40 bg-white/92 dark:bg-slate-900/94 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800/90 shadow-[0_-8px_30px_rgba(15,23,42,0.10)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.45)] pb-[env(safe-area-inset-bottom,0px)]"
     >
       <div className="flex items-stretch justify-around px-1 py-1.5">
         {visibleNavItems.map((item) => {

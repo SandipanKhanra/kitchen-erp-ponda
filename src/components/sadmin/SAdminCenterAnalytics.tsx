@@ -86,9 +86,10 @@ export const SAdminCenterAnalytics: React.FC = () => {
     try {
       const rows = await Promise.all(
         allCenters.map(async (center) => {
-          const [stock, recipes, menuPlans, auditLogs] = await Promise.all([
+          const [stock, recipes, centerPrograms, menuPlans, auditLogs] = await Promise.all([
             kitchenDbService.fetchCenterStock(center.id),
             kitchenDbService.fetchCenterRecipes(center.id),
+            kitchenDbService.fetchCenterPrograms(center.id),
             kitchenDbService.fetchCenterMenuPlans(center.id),
             kitchenDbService.fetchCenterAuditLogs(center.id, 100),
           ]);
@@ -101,7 +102,8 @@ export const SAdminCenterAnalytics: React.FC = () => {
           const reqSummary = calculateDayWiseAndShoppingRequirements(
             primaryPlan,
             recipeMap,
-            stockMap
+            stockMap,
+            centerPrograms
           );
 
           const stockAssetValue = stock.reduce(
@@ -179,7 +181,7 @@ export const SAdminCenterAnalytics: React.FC = () => {
       'Status',
       'Devotees',
       'Admins',
-      'Recipes',
+      'Menus',
       'Stock Items',
       'Stock Asset Value (INR)',
       '15-Day Menu Cost (INR)',
@@ -262,7 +264,7 @@ export const SAdminCenterAnalytics: React.FC = () => {
       </div>
 
       {/* Global Network KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 desk:grid-cols-4 gap-3 sm:gap-4">
         <div className="modern-card p-4 sm:p-5 rounded-2xl">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold text-slate-400 uppercase">Network Centers</span>
@@ -396,8 +398,8 @@ export const SAdminCenterAnalytics: React.FC = () => {
               </span>
             </div>
 
-            {/* Mobile & Small Screen Stacked Cards (No Horizontal Scroll) */}
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+            {/* Mobile & Tablet Stacked Cards (No Horizontal Scroll) */}
+            <div className="desk:hidden divide-y divide-slate-100 dark:divide-slate-800">
               {reports.map((r) => (
                 <div key={r.centerId} className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -461,7 +463,7 @@ export const SAdminCenterAnalytics: React.FC = () => {
                       Plans: <strong className="text-slate-700 dark:text-slate-200">{r.activePlansCount}/{MAX_ADVANCE_PLANS}</strong> ({r.approvedPlansCount} Approved{r.pendingPlansCount > 0 ? `, ${r.pendingPlansCount} Pending` : ''})
                     </span>
                     <span>
-                      Recipes: <strong className="text-slate-700 dark:text-slate-200">{r.recipeCount}</strong> &bull; Stock: <strong className="text-slate-700 dark:text-slate-200">{r.stockItemCount}</strong>
+                      Menus: <strong className="text-slate-700 dark:text-slate-200">{r.recipeCount}</strong> &bull; Stock: <strong className="text-slate-700 dark:text-slate-200">{r.stockItemCount}</strong>
                     </span>
                   </div>
                 </div>
@@ -469,14 +471,14 @@ export const SAdminCenterAnalytics: React.FC = () => {
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden desk:block overflow-x-auto">
               <table className="w-full text-left text-xs min-w-[820px]">
                 <thead className="bg-slate-50/90 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold uppercase border-b border-slate-200 dark:border-slate-700">
                   <tr>
                     <th className="px-5 py-3.5">Center</th>
                     <th className="px-5 py-3.5">Status</th>
                     <th className="px-5 py-3.5">Workforce</th>
-                    <th className="px-5 py-3.5">Recipes / Stock</th>
+                    <th className="px-5 py-3.5">Menus / Stock</th>
                     <th className="px-5 py-3.5">Stock Value</th>
                     <th className="px-5 py-3.5">15-Day Cost</th>
                     <th className="px-5 py-3.5">Net Procure</th>
