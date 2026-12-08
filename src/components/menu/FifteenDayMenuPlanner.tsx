@@ -1273,7 +1273,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       )}
 
       {/* 15-Day Cycle Grid Selector */}
-      <div className="bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5">
+      <div className="bg-white/95 dark:bg-slate-800/95 p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5">
         <div className="flex justify-between items-center text-xs gap-2 flex-wrap">
           <span className="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
             Select Day (1 — 15)
@@ -1293,19 +1293,16 @@ export const FifteenDayMenuPlanner: React.FC = () => {
               <button
                 key={dayNum}
                 type="button"
-                onClick={() => {
-                  setSelectedDay(dayNum);
-                  setFocusedTopSectionMobile(null);
-                }}
+                onClick={() => setSelectedDay(dayNum)}
                 title={isEkadashi ? `Day ${dayNum} (Ekadashi)` : `Day ${dayNum}`}
-                className={`min-h-[54px] px-1 py-2 rounded-xl font-black text-xs transition-all flex flex-col items-center justify-center relative ${
+                className={`min-h-[54px] px-1 py-2 rounded-xl border font-black text-xs transition-colors duration-150 flex flex-col items-center justify-center relative ${
                   isSelected
                     ? isEkadashi
-                      ? 'bg-gradient-to-tr from-purple-600 to-fuchsia-600 text-white shadow-md shadow-purple-500/30 ring-2 ring-purple-300 dark:ring-purple-700'
-                      : 'bg-gradient-to-tr from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/25 ring-2 ring-orange-300 dark:ring-orange-700'
+                      ? 'border-transparent bg-gradient-to-tr from-purple-600 to-fuchsia-600 text-white shadow-md shadow-purple-500/30 ring-2 ring-purple-300 dark:ring-purple-700'
+                      : 'border-transparent bg-gradient-to-tr from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/25 ring-2 ring-orange-300 dark:ring-orange-700'
                     : isEkadashi
-                    ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-200 border border-purple-300 dark:border-purple-700 hover:bg-purple-100/80 dark:hover:bg-purple-900/50'
-                    : 'bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-orange-300 dark:hover:border-orange-700'
+                    ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-200 border-purple-300 dark:border-purple-700 hover:bg-purple-100/80 dark:hover:bg-purple-900/50'
+                    : 'bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-orange-300 dark:hover:border-orange-700'
                 }`}
               >
                 {isEkadashi && (
@@ -1330,7 +1327,7 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       </div>
 
       {/* Active Day Detail & Full Day Menu Editor */}
-      <div className="bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm p-6 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-6">
+      <div className="bg-white/95 dark:bg-slate-800/95 p-4 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-6 [overflow-anchor:none]">
         {/* Day Header with Edit Day Actions */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 dark:border-slate-700 pb-4">
           <div>
