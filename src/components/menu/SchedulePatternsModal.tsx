@@ -65,11 +65,11 @@ export const SchedulePatternsModal: React.FC<SchedulePatternsModalProps> = ({
       <div className="space-y-4 text-xs">
         {/* Day Selection */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-bold text-slate-700 dark:text-slate-200">
               1. Select Day(s) ({scheduleDays.length} selected)
             </span>
-            <div className="flex items-center gap-1.5 text-[10px] font-bold">
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
               <button
                 type="button"
                 onClick={() => setScheduleDays([selectedDay])}

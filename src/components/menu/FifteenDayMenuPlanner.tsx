@@ -1273,11 +1273,17 @@ export const FifteenDayMenuPlanner: React.FC = () => {
       )}
 
       {/* 15-Day Cycle Grid Selector */}
-      <div className="bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-2">
-        <div className="flex justify-between items-center text-xs">
-          <span className="font-bold text-slate-500 dark:text-slate-400 uppercase">Select Day (1 — 15)</span>
+      <div className="bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5">
+        <div className="flex justify-between items-center text-xs gap-2 flex-wrap">
+          <span className="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+            Select Day (1 — 15)
+          </span>
+          <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-purple-500 inline-block" />
+            <span>Ekadashi Day</span>
+          </span>
         </div>
-        <div className="flex flex-wrap gap-1.5 sm:gap-2">
+        <div className="grid grid-cols-5 desk:grid-cols-[repeat(15,minmax(0,1fr))] gap-1.5 sm:gap-2">
           {Array.from({ length: 15 }, (_, i) => i + 1).map((dayNum) => {
             const day = activeMenuPlan.days[dayNum];
             const isSelected = selectedDay === dayNum;
@@ -1286,35 +1292,35 @@ export const FifteenDayMenuPlanner: React.FC = () => {
             return (
               <button
                 key={dayNum}
+                type="button"
                 onClick={() => {
                   setSelectedDay(dayNum);
                   setFocusedTopSectionMobile(null);
                 }}
-                className={`flex-1 min-w-[52px] sm:min-w-[60px] py-2.5 rounded-xl font-black text-xs transition-all flex flex-col items-center relative ${
+                title={isEkadashi ? `Day ${dayNum} (Ekadashi)` : `Day ${dayNum}`}
+                className={`min-h-[54px] px-1 py-2 rounded-xl font-black text-xs transition-all flex flex-col items-center justify-center relative ${
                   isSelected
                     ? isEkadashi
-                      ? 'bg-gradient-to-tr from-purple-600 to-fuchsia-600 text-white shadow-md shadow-purple-500/30 scale-105 ring-2 ring-purple-300 dark:ring-purple-700'
-                      : 'bg-gradient-to-tr from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/25 scale-105'
+                      ? 'bg-gradient-to-tr from-purple-600 to-fuchsia-600 text-white shadow-md shadow-purple-500/30 ring-2 ring-purple-300 dark:ring-purple-700'
+                      : 'bg-gradient-to-tr from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/25 ring-2 ring-orange-300 dark:ring-orange-700'
                     : isEkadashi
-                    ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-200 border border-purple-300 dark:border-purple-700'
-                    : 'bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                    ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-200 border border-purple-300 dark:border-purple-700 hover:bg-purple-100/80 dark:hover:bg-purple-900/50'
+                    : 'bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-orange-300 dark:hover:border-orange-700'
                 }`}
               >
-                <span className={`text-[10px] font-bold ${isSelected ? 'opacity-95' : 'opacity-75'}`}>D{dayNum}</span>
-                {day?.date && (
-                  <span className={`text-[9px] font-semibold leading-tight mt-0.5 ${isSelected ? 'opacity-95' : 'opacity-70'}`}>
-                    {formatDateDDMMYYYY(day.date).slice(0, 5)}
-                  </span>
-                )}
                 {isEkadashi && (
                   <span
-                    className={`text-[8px] font-black uppercase mt-0.5 px-1 rounded ${
-                      isSelected
-                        ? 'bg-white/20 text-white'
-                        : 'text-purple-700 dark:text-purple-300'
+                    className={`w-1.5 h-1.5 rounded-full absolute top-1.5 right-1.5 ${
+                      isSelected ? 'bg-amber-200' : 'bg-purple-500'
                     }`}
-                  >
-                    Ekadashi
+                  />
+                )}
+                <span className={`text-[11px] font-extrabold leading-none ${isSelected ? 'opacity-100' : 'opacity-85'}`}>
+                  D{dayNum}
+                </span>
+                {day?.date && (
+                  <span className={`text-[9px] font-semibold leading-none mt-1 ${isSelected ? 'opacity-95' : 'opacity-65'}`}>
+                    {formatDateDDMMYYYY(day.date).slice(0, 5)}
                   </span>
                 )}
               </button>
